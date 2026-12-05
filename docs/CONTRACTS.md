@@ -1,6 +1,6 @@
 # ChargeBay client contracts · v1
 
-This is the normative wire specification for Spring Boot, React and Expo. [Architecture](ARCHITECTURE.md) describes the implementation boundaries. The route tables reference the exact object types and JSON fixtures below. Repeated names mean identical shapes.
+This is the normative wire specification for Spring Boot and React. [Architecture](ARCHITECTURE.md) describes the implementation boundaries. The route tables reference the exact object types and JSON fixtures below. Repeated names mean identical shapes.
 
 ## Transport and identity
 
@@ -13,6 +13,8 @@ This is the normative wire specification for Spring Boot, React and Expo. [Archi
 - PageQuery accepts decimal integers `page` (zero-based, default 0, maximum 2147483647) and `size` (1–100, default 20). Total elements count all matching rows. Total pages is the ceiling of count/size, zero for no matches. Out-of-range pages return empty content with unchanged totals and requested page/size. Combine filters with AND and exact case-sensitive matching. No client sort parameter.
 
 ## REST routes
+
+`GET /api/v1/health` is unauthenticated and returns HTTP 200 with `{"status":"UP"}` once the application is accepting requests.
 
 Braced path parameters ending in Id are UUIDs. Query type properties are the literal query parameter names. All query types extending PageQuery inherit both pagination parameters.
 
@@ -131,13 +133,15 @@ data: {"sessionId":"10000000-0000-4000-8000-000000000006","powerKw":"60.000","en
 
 ```
 
-Emit committed snapshots. CHARGER_STATUS includes the full connector list on availability or session transitions. Invalidate scoped session reads on these transitions. LOAD_UPDATE includes applied throttling changes. OCPP_FRAME is the same object as a log row. No replay or Last-Event-ID support. Close the failed EventSource, obtain a fresh ticket and reconnect after 1, 2, 4, 8, 16 then at most 30 seconds. Reset backoff on open. Refetch authorized snapshots on open, deduplicate logs/alerts by ID and ignore older updates by updatedAt. Expo polls authorized snapshots every 3 seconds while disconnected. Stop reconnecting on authentication expiry.
+The SSE response sets `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
+
+Emit committed snapshots. CHARGER_STATUS includes the full connector list on availability or session transitions. Invalidate scoped session reads on these transitions. LOAD_UPDATE includes applied throttling changes. OCPP_FRAME is the same object as a log row. No replay or Last-Event-ID support. Close the failed EventSource, obtain a fresh ticket and reconnect after 1, 2, 4, 8, 16 then at most 30 seconds. Reset backoff on open. Refetch authorized snapshots on open, deduplicate logs/alerts by ID and ignore older updates by updatedAt. Driver mode polls authorized snapshots every 3 seconds while disconnected. Stop reconnecting on authentication expiry.
 
 ### Grid pauses
 
 GET /sites/{siteId}/load and LOAD_UPDATE use the same full Load snapshot. Replace the previous pausedConnectors list on each update. Include only confirmed grid pauses, sorted by chargerId then connectorNo ascending. Each pair is unique. Include paused chargers in throttledChargerIds once each. An empty list clears all grid badges for the site.
 
-Show **Paused (Grid Cap)** on the matching connector only while listed. OCPP SuspendedEVSE maps to SUSPENDED_EVSE. The status alone does not identify the cause. A pause leaves the session ACTIVE without idle fees. Emit fresh load and charger snapshots on confirmed pause, resume or closure. Remove stale badges from offline or faulted connectors and revalidate after reconnect. Drivers receive public connector status only. Load snapshots contain no session, vehicle or fleet identifiers.
+Show **Paused (Grid Cap)** on the matching connector only while listed. OCPP SuspendedEVSE maps to SUSPENDED_EVSE. The status alone does not identify the cause. A pause leaves the session ACTIVE without idle fees. Emit fresh load and charger snapshots on confirmed pause, resume or closure. Remove stale badges from offline or faulted connectors and revalidate after reconnect. Drivers receive public connector status in charger snapshots. The own-driver active-session response includes `pausedByLoadManager` for its session, or `false` when no session is active. Label the pause as a grid cap only when this flag is true and the connector reports `SUSPENDED_EVSE`. Load snapshots contain no session, vehicle or fleet identifiers.
 
 ## JSON fixtures
 
@@ -499,7 +503,8 @@ Each heading names the exact request or success body used in the route table. Ex
 
 ```json
 {
-  "session": null
+  "session": null,
+  "pausedByLoadManager": false
 }
 ```
 
@@ -653,7 +658,7 @@ export interface SessionDetail extends Session { meterReadings:MeterReading[]; r
 export interface MatrixRow { vehicle:Vehicle; latestSession:Session|null }
 export interface FleetInvoice { fleetId:UUID; cycle:Cycle; sessionCount:number; energyKwh:Decimal; totalInr:Decimal }
 export interface ScenarioResponse { action:SimulatorScenario; accepted:true }
-export interface ActiveSessionResponse { session:SessionDetail|null }
+export interface ActiveSessionResponse { session:SessionDetail|null; pausedByLoadManager:boolean }
 export type SitesResponse = PageResponse<Site>
 export type ChargersResponse = PageResponse<Charger>
 export type LogsResponse = PageResponse<OcppFrame>

@@ -82,7 +82,7 @@ export interface SessionDetail extends Session { meterReadings:MeterReading[]; r
 export interface MatrixRow { vehicle:Vehicle; latestSession:Session|null }
 export interface FleetInvoice { fleetId:UUID; cycle:Cycle; sessionCount:number; energyKwh:Decimal; totalInr:Decimal }
 export interface ScenarioResponse { action:SimulatorScenario; accepted:true }
-export interface ActiveSessionResponse { session:SessionDetail|null }
+export interface ActiveSessionResponse { session:SessionDetail|null; pausedByLoadManager:boolean }
 export type SitesResponse = PageResponse<Site>
 export type ChargersResponse = PageResponse<Charger>
 export type LogsResponse = PageResponse<OcppFrame>

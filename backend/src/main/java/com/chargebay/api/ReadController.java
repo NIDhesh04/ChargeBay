@@ -206,6 +206,8 @@ class ReadController {
         var active=db.createQuery("""
                 from ChargingSession where driverId=:user and fleetId=:fleet and status='ACTIVE'
                 """,ChargingSession.class).setParameter("user",p.userId()).setParameter("fleet",p.fleetId()).getResultList();
-        return new ActiveSessionResponse(active.isEmpty()?null:views.detail(active.getFirst()));
+        if (active.isEmpty()) return new ActiveSessionResponse(null, false);
+        var session = active.getFirst();
+        return new ActiveSessionResponse(views.detail(session), session.pausedByLoadManager);
     }
 }

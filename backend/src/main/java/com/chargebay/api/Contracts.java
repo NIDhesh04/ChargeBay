@@ -354,7 +354,7 @@ public final class Contracts {
     }
 
     public record ActiveSessionResponse(
-            SessionDetail session) {}
+            SessionDetail session, boolean pausedByLoadManager) {}
 
     public record OpsAlert(
             UUID alertId,
