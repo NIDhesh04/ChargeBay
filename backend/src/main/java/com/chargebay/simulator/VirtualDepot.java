@@ -132,7 +132,7 @@ public class VirtualDepot {
             var next=new Link(this);
             var server=(ServletWebServerApplicationContext)context;
             next.socket=http.newWebSocketBuilder().subprotocols("ocpp1.6")
-                    .buildAsync(URI.create("ws://localhost:"+server.getWebServer().getPort()+"/ocpp/"+point),next)
+                    .buildAsync(URI.create("ws://127.0.0.1:"+server.getWebServer().getPort()+"/ocpp/"+point),next)
                     .orTimeout(5,TimeUnit.SECONDS).join();
             link=next;
             try {
