@@ -1,4 +1,4 @@
-import { DEMO } from '../../shared/api/client';
+import { DEMO, USE_MOCKS } from '../../shared/api/client';
 import { useRef as useDialogRef } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -172,6 +172,18 @@ export function LandingPage() {
           <label>Email <input className="mt-1 block w-full border rounded p-2.5" type="email" name="email" autoComplete="username" required /></label>
           <label>Password <input className="mt-1 block w-full border rounded p-2.5" type="password" name="password" autoComplete="current-password" required /></label>
           <Button type="submit" variant="primary">Sign in</Button>
+          {!USE_MOCKS && import.meta.env.VITE_DEMO_MODE === 'true' && (
+            <Button type="button" onClick={event => {
+              const form = event.currentTarget.form;
+              const email = form?.elements.namedItem('email');
+              const password = form?.elements.namedItem('password');
+              if (email instanceof HTMLInputElement && password instanceof HTMLInputElement) {
+                email.value = 'asha@example.in';
+                password.value = 'example-only';
+                form?.requestSubmit();
+              }
+            }}>Demo · Driver</Button>
+          )}
           {DEMO && (['CPO_ADMIN','FLEET_MANAGER'] as const).map(role=>
             <Button key={role} type="button" onClick={()=>{signIn.current?.close();enterConsole({role});}}>Demo · {role}</Button>)}
           <button type="button" onClick={()=>signIn.current?.close()}>Cancel</button>

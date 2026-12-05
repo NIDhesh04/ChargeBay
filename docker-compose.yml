@@ -4,6 +4,7 @@ services:
       context: ./web
       args:
         VITE_DEMO: "true"
+        VITE_DEMO_MODE: "true"
     depends_on:
       - chargebay-backend
     ports:

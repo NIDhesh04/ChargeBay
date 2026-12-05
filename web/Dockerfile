@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 ARG VITE_DEMO=false
+ARG VITE_DEMO_MODE=false
 RUN npm run build
 
 FROM nginx:alpine
