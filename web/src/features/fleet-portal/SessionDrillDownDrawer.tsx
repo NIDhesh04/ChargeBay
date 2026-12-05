@@ -55,21 +55,21 @@ function TelemetryChartTooltip({ active, payload }: CustomTooltipProps) {
 
   return (
     <div className="rounded-md bg-[#12161E] border border-[#313B4F] px-3 py-2 text-xs shadow-xl space-y-1">
-      <div className="flex items-center justify-between gap-4 pb-1 border-b border-[#232A38]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-1 border-b border-[#232A38]">
         <span className="tabular-mono font-medium text-[#F3F5F8]">{pt.timeLabel} IST</span>
         <span className={`tabular-mono text-[10px] font-medium ${slabColor}`}>
           {pt.slabLabel} ₹{pt.rateInr}/kWh
         </span>
       </div>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="text-[#8B95A7]">Power Draw</span>
         <span className="tabular-mono font-semibold text-sky-400">{pt.powerKw?.toFixed(1) ?? '—'} kW</span>
       </div>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="text-[#8B95A7]">Battery SoC</span>
         <span className="tabular-mono font-semibold text-emerald-400">{pt.socPct ?? "—"}%</span>
       </div>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="text-[#8B95A7]">Meter Register</span>
         <span className="tabular-mono text-[#8B95A7]">{pt.meterWh.toLocaleString('en-IN')} Wh</span>
       </div>
@@ -257,7 +257,7 @@ export function SessionDrillDownDrawer() {
 
             {/* Orphaned Session Action Banner (CPO_ADMIN only) */}
             {detail.status === 'ORPHANED' && role === 'CPO_ADMIN' && (
-              <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-3 flex items-center justify-between gap-3">
+              <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" strokeWidth={1.5} />
                   <div className="text-xs">
@@ -286,7 +286,7 @@ export function SessionDrillDownDrawer() {
                     Charging Curve · Power (kW) vs. SoC (%)
                   </span>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] tabular-mono">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-mono">
                   <span className="inline-flex items-center gap-1 text-sky-400">
                     <span className="h-2 w-2 rounded-xs bg-sky-400" />
                     kW
@@ -423,7 +423,7 @@ export function SessionDrillDownDrawer() {
                       ToD Energy Tariff Breakdown
                     </div>
                     {detail.receipt.lines.map((line) => (
-                      <div key={line.slab} className="flex items-center justify-between">
+                      <div key={line.slab} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <span className="text-[#8B95A7]">
                           {line.slab.replace('_', '-')} ({formatKwh(line.energyKwh, 3)} @ ₹
                           {line.rateInr})

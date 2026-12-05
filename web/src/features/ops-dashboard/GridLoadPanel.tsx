@@ -62,7 +62,7 @@ export function GridLoadPanel({ load, chargers }: GridLoadPanelProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusBadge tone={statusTone} label={statusLabel} />
           <div className="text-right">
             <div className="tabular-mono text-base font-semibold text-[#F3F5F8] leading-tight">
@@ -79,11 +79,11 @@ export function GridLoadPanel({ load, chargers }: GridLoadPanelProps) {
       </div>
 
       {/* Precision Linear Power Meter inside Sunken #080A0E Track */}
-      <div className="pt-5 pb-1">
+      <div className="pb-1 sm:pt-5">
         <div className="relative">
           {/* Threshold labels above track */}
           <div
-            className="absolute -top-5 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+            className="absolute -top-5 -translate-x-1/2 hidden sm:flex flex-col items-center pointer-events-none"
             style={{ left: '75%' }}
           >
             <span className="tabular-mono text-[10px] font-medium text-sky-400 whitespace-nowrap">
@@ -91,7 +91,7 @@ export function GridLoadPanel({ load, chargers }: GridLoadPanelProps) {
             </span>
           </div>
           <div
-            className="absolute -top-5 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+            className="absolute -top-5 -translate-x-1/2 hidden sm:flex flex-col items-center pointer-events-none"
             style={{ left: '85%' }}
           >
             <span className="tabular-mono text-[10px] font-medium text-amber-400 whitespace-nowrap">

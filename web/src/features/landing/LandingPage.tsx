@@ -62,7 +62,7 @@ function ResilientImage({
 
 export function LandingPage() {
   const signIn = useDialogRef<HTMLDialogElement>(null);
-  const { enterConsole: login } = useConsole();
+  const { enterConsole: login, loginPending, loginError, cancelLogin } = useConsole();
   const pending=useDialogRef<Parameters<typeof login>[0]>(undefined);
   const enterConsole:typeof login = options=>{
     if(options?.credentials) login({...pending.current,...options});
@@ -108,7 +108,7 @@ export function LandingPage() {
     <div className="min-h-screen bg-[#0B0D11] text-[#F3F5F8] flex flex-col">
       {/* Top Bar Contract: 1-row, 3-zone header separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-[#0B0D11]/95 border-b border-[#232A38]">
-        <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 min-h-16 flex items-center justify-between gap-3 lg:gap-8">
           {/* Zone 1: Single text element wordmark */}
           <a
             href="#top"
@@ -161,26 +161,29 @@ export function LandingPage() {
           </div>
         </div>
       </header>
-      {DEMO && <div className="fixed bottom-3 left-3 z-40"><RoleSwitcher /></div>}
-      <dialog ref={signIn} onClose={()=>{pending.current=undefined}} className="m-auto w-[min(26rem,92vw)] max-h-[90dvh] overflow-y-auto rounded-xl border border-[#313B4F] bg-[#12161E] text-white p-6 sm:p-8 backdrop:bg-black/70">
+      {DEMO && <div className="fixed bottom-3 inset-x-3 z-40 w-fit max-w-[calc(100%_-_1.5rem)]"><RoleSwitcher /></div>}
+      <dialog ref={signIn} onClose={() => { pending.current = undefined; cancelLogin(); }} className="m-auto w-[min(26rem,92vw)] max-h-[90dvh] overflow-y-auto rounded-xl border border-[#313B4F] bg-[#12161E] text-white p-6 sm:p-8 backdrop:bg-black/70">
         <form className="grid gap-4" onSubmit={event=>{
           event.preventDefault();
           const data=new FormData(event.currentTarget);
-          signIn.current?.close();
           enterConsole({credentials:{email:String(data.get('email')), password:String(data.get('password'))}});
-          event.currentTarget.reset();
         }}>
           <h2 className="text-xl font-semibold">Sign in to ChargeBay</h2>
-          <label>Email <input className="mt-1 block w-full border rounded p-2.5" type="email" name="email" autoComplete="username" required /></label>
-          <label>Password <input className="mt-1 block w-full border rounded p-2.5" type="password" name="password" autoComplete="current-password" required /></label>
-          <Button type="submit" variant="primary">Sign in</Button>
+          <label>Email <input className="mt-1 block w-full border rounded p-2.5 text-base" type="email" name="email" autoComplete="username" required /></label>
+          <label>Password <input className="mt-1 block w-full border rounded p-2.5 text-base" type="password" name="password" autoComplete="current-password" required /></label>
+          <Button type="submit" variant="primary" disabled={loginPending}>
+            {loginPending ? 'Connecting…' : 'Sign in'}
+          </Button>
+          {loginPending && <p role="status" className="text-sm text-sky-200">
+            Waiting for the live server. If it was idle, startup may take about a minute.
+          </p>}
+          {loginError && <p role="alert" className="text-sm text-red-300">{loginError}</p>}
           {DEMO && DEMO_ROLES.map(role => (
             <Button key={role} type="button" onClick={() => {
-              signIn.current?.close();
               void login({ role, route: role === 'FLEET_MANAGER' ? 'fleet' : 'ops' });
             }}>Demo · {DEMO_ACCOUNTS[role].label}</Button>
           ))}
-          <button type="button" onClick={()=>signIn.current?.close()}>Cancel</button>
+          <button type="button" className="min-h-11" onClick={()=>signIn.current?.close()}>Cancel</button>
         </form>
       </dialog>
 
@@ -228,7 +231,7 @@ export function LandingPage() {
                 <button
                   type="button"
                   onClick={() => enterConsole({ role: 'FLEET_MANAGER', route: 'fleet' })}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#8B95A7] hover:text-[#F3F5F8] transition-colors whitespace-nowrap"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-[#8B95A7] hover:text-[#F3F5F8] transition-colors whitespace-nowrap"
                 >
                   <span>Preview Fleet Manager View</span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -585,7 +588,7 @@ export function LandingPage() {
                         route: 'ops',
                       })
                     }
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F3F5F8] hover:text-emerald-400 transition-colors"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[#F3F5F8] hover:text-emerald-400 transition-colors"
                   >
                     <span>Open Gurugram example</span>
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -717,7 +720,7 @@ export function LandingPage() {
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="Rohan Kulkarni"
-                          className="w-full h-9 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
+                          className="w-full min-h-11 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
                         />
                       </div>
 
@@ -734,7 +737,7 @@ export function LandingPage() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="ops@fleet-ncr.in"
-                          className="w-full h-9 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
+                          className="w-full min-h-11 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
                         />
                       </div>
                     </div>
@@ -753,7 +756,7 @@ export function LandingPage() {
                           value={organization}
                           onChange={(e) => setOrganization(e.target.value)}
                           placeholder="NCR Commercial Mobility Pvt. Ltd."
-                          className="w-full h-9 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
+                          className="w-full min-h-11 px-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
                         />
                       </div>
 
@@ -771,7 +774,7 @@ export function LandingPage() {
                           max={5000}
                           value={sanctionedKw}
                           onChange={(e) => setSanctionedKw(e.target.value)}
-                          className="w-full h-9 px-3 rounded-md bg-[#080A0E] border border-[#232A38] tabular-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
+                          className="w-full min-h-11 px-3 rounded-md bg-[#080A0E] border border-[#232A38] tabular-mono text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
                         />
                       </div>
                     </div>
@@ -787,7 +790,7 @@ export function LandingPage() {
                             type="button"
                             onClick={() => setPersona(opt)}
                             className={cn(
-                              'h-9 px-3 rounded-md border text-xs font-medium transition-colors text-left',
+                              'min-h-11 px-3 rounded-md border text-xs font-medium transition-colors text-left',
                               persona === opt
                                 ? 'bg-[#191F2B] border-[#3E4B63] text-[#F3F5F8]'
                                 : 'bg-[#080A0E] border-[#232A38] text-[#8B95A7] hover:text-[#F3F5F8]',
@@ -822,7 +825,7 @@ export function LandingPage() {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="border-t border-[#232A38] bg-[#0B0D11]">
+      <footer className={`border-t border-[#232A38] bg-[#0B0D11] ${DEMO ? 'pb-20' : ''}`}>
         <div className="max-w-[1280px] mx-auto px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#8B95A7]">
           <div className="flex items-center gap-3">
             <span className="font-semibold text-[#F3F5F8]">ChargeBay</span>
@@ -842,7 +845,7 @@ export function LandingPage() {
             <button
               type="button"
               onClick={() => enterConsole({ role: 'CPO_ADMIN', route: 'ops' })}
-              className="text-[#F3F5F8] hover:text-emerald-400 transition-colors font-medium"
+              className="min-h-11 text-[#F3F5F8] hover:text-emerald-400 transition-colors font-medium"
             >
               Open Operations Console
             </button>

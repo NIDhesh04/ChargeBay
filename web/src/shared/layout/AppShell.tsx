@@ -17,10 +17,9 @@ import {
   Truck,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { USE_MOCKS, SITE_SANCTIONED_KW } from '../api/client';
+import { DEMO, USE_MOCKS, SITE_SANCTIONED_KW } from '../api/client';
 import { cn } from '../lib/cn';
 import { formatIstTime, getTodForDate, parseDecimal } from '../lib/formatters';
-import { DEMO } from '../api/client';
 import { RoleSwitcher } from '../ui/RoleSwitcher';
 import { useConsole, type NavRoute } from '../state/ConsoleContext';
 import { Button, InfoTooltip } from '../ui/Primitives';
@@ -87,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         initial={false}
         animate={{ width: collapsed ? 64 : 220 }}
         transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="shrink-0 sticky top-0 h-screen flex flex-col bg-[#12161E] border-r border-[#232A38] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] z-30 select-none"
+        className="hidden shrink-0 sticky top-0 h-dvh lg:flex flex-col bg-[#12161E] border-r border-[#232A38] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] z-30 select-none"
       >
         {/* Brand Header + Live SSE indicator */}
         <div className="h-12 px-3 flex items-center justify-between border-b border-[#232A38] shrink-0">
@@ -125,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       sseStatus === 'LIVE' ? 'text-emerald-400' : 'text-amber-400',
                     )}
                   >
-                    {sseStatus === 'LIVE' ? (USE_MOCKS?'MOCK DATA':'LIVE · SSE') : 'RECONNECTING'}
+                    {sseStatus === 'LIVE' ? (USE_MOCKS?'SIMULATION':'LIVE · SSE') : 'RECONNECTING'}
                   </span>
                 </div>
               </div>
@@ -280,7 +279,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column: Slim Top Telemetry Bar + Active View */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-12 px-4 lg:px-5 flex items-center justify-between gap-4 bg-[#12161E] border-b border-[#232A38] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] shrink-0">
+        <div className="lg:hidden border-b border-[#232A38] bg-[#12161E] px-3 py-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={returnToLanding} aria-label="Return to ChargeBay home"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+              <Cpu className="size-4 text-sky-400" aria-hidden="true" /> ChargeBay
+            </button>
+            <span className={cn('text-xs', sseStatus === 'LIVE' ? 'text-emerald-400' : 'text-amber-400')}>
+              {sseStatus === 'LIVE' ? (USE_MOCKS ? 'Simulation' : 'Live') : 'Reconnecting'}
+            </span>
+          </div>
+          <nav aria-label="Mobile dashboard navigation" className={cn(
+            'grid gap-1', role === 'CPO_ADMIN' ? 'grid-cols-4' : 'grid-cols-3',
+          )}>
+            {visibleNav.map(({id, label, icon: Icon}) => (
+              <button key={id} type="button" aria-current={activeRoute === id ? 'page' : undefined}
+                aria-label={label} onClick={() => setActiveRoute(id)} className={cn(
+                  'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-transparent px-1 text-center text-xs',
+                  activeRoute === id ? 'border-[#313B4F] bg-[#191F2B] text-white' : 'text-[#8B95A7]',
+                )}>
+                <Icon className="size-4 shrink-0" />
+                {{ops: 'Ops', fleet: 'Fleet', sessions: 'Sessions', billing: 'Billing'}[id]}
+              </button>
+            ))}
+          </nav>
+          <select aria-label="Select depot" value={activeSiteId} onChange={event => setActiveSiteId(event.target.value)}
+            className="w-full min-w-0 min-h-11 rounded-md border border-[#313B4F] bg-[#080A0E] px-2 text-base">
+            {!activeSite && <option value="">Select depot</option>}
+            {sites.map(site => <option key={site.siteId} value={site.siteId}>{site.name}</option>)}
+          </select>
+          {DEMO && <RoleSwitcher />}
+        </div>
+        <header className="lg:sticky top-0 z-20 min-h-12 px-3 sm:px-4 lg:px-5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 lg:gap-4 bg-[#12161E] border-b border-[#232A38] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] shrink-0">
           {/* Left: Depot name + sanctioned capacity tag (+ Fleet Scope badge for FLEET_MANAGER) */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -294,7 +324,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {role === 'FLEET_MANAGER' && scopedFleetName && (
-              <div className="hidden md:flex items-center gap-1.5 pl-2.5 border-l border-[#232A38] min-w-0">
+              <div className="hidden xl:flex items-center gap-1.5 pl-2.5 border-l border-[#232A38] min-w-0">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400 shrink-0" />
                 <span className="text-xs text-[#8B95A7] truncate">
                   Scoped: <span className="text-[#F3F5F8] font-medium">{scopedFleetName}</span>
@@ -306,7 +336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right: IST Clock, ToD Tariff Badge, Alert Trigger, CPO_ADMIN Drawers */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Live IST Clock */}
-            <div className="hidden sm:flex items-center gap-1.5 px-2 h-7 rounded-md bg-[#080A0E] border border-[#232A38]">
+            <div className="hidden lg:flex items-center gap-1.5 px-2 h-7 rounded-md bg-[#080A0E] border border-[#232A38]">
               <Activity className="h-3 w-3 text-[#5E687A]" strokeWidth={1.5} />
               <span className="tabular-mono text-xs text-[#F3F5F8] whitespace-nowrap">
                 {formatIstTime(now)} IST
@@ -317,7 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <InfoTooltip content={`Active Asia/Kolkata ToD window: ${tod.window}`}>
               <div
                 className={cn(
-                  'hidden md:inline-flex items-center gap-1.5 px-2 h-7 rounded-md border tabular-mono text-[11px] font-medium whitespace-nowrap shrink-0',
+                  'hidden xl:inline-flex items-center gap-1.5 px-2 h-7 rounded-md border tabular-mono text-[11px] font-medium whitespace-nowrap shrink-0',
                   todStyles,
                 )}
               >
@@ -332,9 +362,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <button
                   type="button"
+                  aria-label={`View ops alerts (${alerts.length})`}
                   onClick={scrollToAlerts}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2 h-7 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400',
+                    'inline-flex items-center gap-1.5 px-2 min-h-11 lg:min-h-7 rounded-md border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400',
                     alerts.length > 0
                       ? 'bg-red-500/10 border-red-500/35 text-red-400 hover:bg-red-500/20'
                       : 'bg-[#080A0E] border-[#232A38] text-[#8B95A7] hover:border-[#313B4F] hover:text-[#F3F5F8]',
@@ -350,6 +381,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button
                   size="sm"
                   variant="secondary"
+                  aria-label="OCPP Wire Log"
                   onClick={() => {
                     openOcppForCharger('');
                     setOcppDrawerOpen(true);
@@ -365,6 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {(portal?.simulator || USE_MOCKS) && <Button
                   size="sm"
                   variant="secondary"
+                  aria-label="Virtual Depot"
                   onClick={() => setVirtualDepotOpen(true)}
                 >
                   <FlaskConical className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.5} />
@@ -375,7 +408,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 p-4 lg:p-5 max-w-[1680px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 max-w-[1680px] w-full mx-auto">
           {children}
         </main>
       </div>

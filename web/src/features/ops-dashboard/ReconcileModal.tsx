@@ -71,7 +71,7 @@ export function ReconcileModal() {
     <Dialog.Root open={open} onOpenChange={(v) => !v && setReconcileSessionId(null)}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#080A0E]/80" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-[#12161E] border border-[#313B4F] shadow-2xl focus:outline-none">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%_-_2rem)] max-w-md max-h-[calc(100dvh_-_2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-lg bg-[#12161E] border border-[#313B4F] shadow-2xl focus:outline-none">
           <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[#232A38]">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" strokeWidth={1.5} />
@@ -88,7 +88,7 @@ export function ReconcileModal() {
               <button
                 type="button"
                 aria-label="Close modal"
-                className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#8B95A7] hover:text-[#F3F5F8] hover:bg-[#191F2B]"
+                className="size-11 shrink-0 lg:size-7 inline-flex items-center justify-center rounded-md text-[#8B95A7] hover:text-[#F3F5F8] hover:bg-[#191F2B]"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
@@ -139,7 +139,7 @@ export function ReconcileModal() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                 <Button variant="secondary" onClick={() => setReconcileSessionId(null)}>
                   Cancel
                 </Button>

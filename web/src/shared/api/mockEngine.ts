@@ -51,7 +51,7 @@ import {
 import { getTodForDate, parseDecimal, toFixedDecimal } from '../lib/formatters';
 
 export const GURUGRAM_SITE_ID: UUID = '10000000-0000-4000-8000-000000000001';
-export const MANESAR_SITE_ID: UUID = '10000000-0000-4000-8000-000000000099';
+export const MANESAR_SITE_ID: UUID = '10000000-0000-4000-8000-000000000020';
 
 export const FLEET_BLUSMART_ID: UUID = '10000000-0000-4000-8000-000000000004';
 export const FLEET_ZYPP_ID: UUID = '20000000-0000-4000-8000-000000000004';
@@ -250,8 +250,11 @@ class ChargeBayMockEngine {
   }> = [];
 
   constructor() {
-    if (import.meta.env.VITE_USE_MOCK !== 'true') return;
-    this.seedInitialState();
+    if (import.meta.env.VITE_USE_MOCK === 'true') this.initialize();
+  }
+
+  public initialize(): void {
+    if (this.sites.length === 0) this.seedInitialState();
     this.startLoop();
   }
 
@@ -267,7 +270,7 @@ class ChargeBayMockEngine {
         vehicleId: '10000000-0000-4000-8000-000000000003',
         registration: 'HR-55-EV-1042',
         fleetId: FLEET_BLUSMART_ID,
-        driverId: '10000000-0000-4000-8000-000000000005',
+        driverId: '00000000-0000-4000-8000-000000000005',
         driverName: 'Asha Singh',
       },
       {
@@ -1141,6 +1144,11 @@ class ChargeBayMockEngine {
       }
       return true;
     }
+    if (event.event === 'CHARGER_STATUS') return true;
+    if (event.event === 'METER_UPDATE') {
+      const session = this.sessions.get(event.data.sessionId);
+      return session?.vehicle.driverId === auth.userId && session.vehicle.fleetId === auth.fleetId;
+    }
     return false;
   }
 
@@ -1423,11 +1431,28 @@ class ChargeBayMockEngine {
     return siteId ? this.alerts.filter((a) => a.siteId === siteId) : [...this.alerts];
   }
 
+  public getDriverVehicles(auth: AuthContext, query?: PageQuery) {
+    const content = this.vehicles.filter(vehicle => vehicle.driverId === auth.userId && vehicle.fleetId === auth.fleetId);
+    return { content, page: query?.page ?? 0, size: query?.size ?? 100,
+      totalElements: content.length, totalPages: content.length ? 1 : 0 };
+  }
+
+  public getActiveSession(auth: AuthContext) {
+    const active = Array.from(this.sessions.values()).find(session => session.status === 'ACTIVE' &&
+      session.vehicle.driverId === auth.userId && session.vehicle.fleetId === auth.fleetId);
+    return {
+      session: active ? this.getSessionDetail(auth, active.sessionId) : null,
+      pausedByLoadManager: !!active && !!this.loads.get(active.siteId)?.pausedConnectors.some(
+        connector => connector.chargerId === active.chargerId && connector.connectorNo === active.connectorNo),
+    };
+  }
+
   public getSessions(auth: AuthContext, query?: SessionsQuery): SessionsResponse {
     let items = Array.from(this.sessions.values());
     if (auth.role === 'FLEET_MANAGER' && auth.fleetId) {
       items = items.filter((s) => s.vehicle.fleetId === auth.fleetId);
     }
+    if (auth.role === 'DRIVER') items = items.filter(s => s.vehicle.driverId === auth.userId && s.vehicle.fleetId === auth.fleetId);
     if (query?.fleetId) {
       items = items.filter((s) => s.vehicle.fleetId === query.fleetId);
     }
@@ -1463,6 +1488,9 @@ class ChargeBayMockEngine {
     }
     if (auth.role === 'FLEET_MANAGER' && auth.fleetId && detail.vehicle.fleetId !== auth.fleetId) {
       throw new Error('CROSS_TENANT_FORBIDDEN');
+    }
+    if (auth.role === 'DRIVER' && (detail.vehicle.driverId !== auth.userId || detail.vehicle.fleetId !== auth.fleetId)) {
+      throw new Error('FORBIDDEN');
     }
     return {
       ...detail,
@@ -1671,11 +1699,12 @@ class ChargeBayMockEngine {
       throw new Error('CONNECTOR_BUSY');
     }
 
-    const vehicle =
-      this.vehicles.find((v) => v.vehicleId === body.vehicleId) ??
-      this.vehicles.find((v) =>
-        auth.role === 'FLEET_MANAGER' && auth.fleetId ? v.fleetId === auth.fleetId : true,
-      )!;
+    const vehicle = this.vehicles.find(v => v.vehicleId === body.vehicleId);
+    if (!vehicle) throw new Error('Vehicle not found');
+    if (auth.role === 'DRIVER' && (vehicle.driverId !== auth.userId || vehicle.fleetId !== auth.fleetId)) {
+      throw new Error('FORBIDDEN');
+    }
+    if (auth.role === 'DRIVER' && this.getActiveSession(auth).session) throw new Error('SESSION_CONFLICT');
 
     if (auth.role === 'FLEET_MANAGER' && auth.fleetId && vehicle.fleetId !== auth.fleetId) {
       throw new Error('CROSS_TENANT_FORBIDDEN');
@@ -1764,6 +1793,10 @@ class ChargeBayMockEngine {
     }
     if (auth.role === 'FLEET_MANAGER' && auth.fleetId && session.vehicle.fleetId !== auth.fleetId) {
       throw new Error('CROSS_TENANT_FORBIDDEN');
+    }
+
+    if (auth.role === 'DRIVER' && (session.vehicle.driverId !== auth.userId || session.vehicle.fleetId !== auth.fleetId)) {
+      throw new Error('FORBIDDEN');
     }
 
     const tNow = nowUtc();

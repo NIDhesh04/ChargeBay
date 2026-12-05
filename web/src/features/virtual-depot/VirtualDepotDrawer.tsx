@@ -185,7 +185,7 @@ export function VirtualDepotDrawer() {
 
               <p className="text-xs text-[#8B95A7] leading-relaxed">{spec.description}</p>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#191F2B]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#191F2B]">
                 <span className="tabular-mono text-[10px] text-[#5E687A] truncate">
                   {spec.endpointTag}
                 </span>

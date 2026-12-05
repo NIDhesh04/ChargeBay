@@ -181,7 +181,7 @@ export function ChargerBayCard({
       {/* Zone 1: Compact Hardware Header */}
       <div className="px-3.5 py-2.5 border-b border-[#232A38] flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="tabular-mono text-[13px] font-semibold text-[#F3F5F8] truncate">
               {charger.chargePointId} #{connector.connectorNo}
             </span>
@@ -285,7 +285,7 @@ export function ChargerBayCard({
       </div>
 
       {/* Zone 3: Hairline-Separated Action Footer */}
-      <div className="px-3 py-2 border-t border-[#232A38] flex items-center justify-between gap-1.5 bg-[#0B0D11]/35 rounded-b-lg">
+      <div className="px-3 py-2 border-t border-[#232A38] flex flex-wrap items-center justify-between gap-1.5 bg-[#0B0D11]/35 rounded-b-lg">
         <div className="flex items-center gap-1.5">
           {!canStart && !canStop ? <span className="text-xs text-slate-400">{reason}</span> : canStart ? (
             <DropdownMenu.Root>
@@ -309,9 +309,9 @@ export function ChargerBayCard({
                     <DropdownMenu.Item
                       key={v.vehicleId}
                       onSelect={() => void handleRemoteStart(v)}
-                      className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs text-[#F3F5F8] hover:bg-[#191F2B] cursor-pointer outline-none"
+                      className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs text-[#F3F5F8] hover:bg-[#191F2B] cursor-pointer outline-none min-h-11 lg:min-h-0"
                     >
-                      <span className="tabular-mono font-medium">{v.registration}</span>
+                      <span className="tabular-mono font-medium break-words">{v.registration}</span>
                       <span className="text-[11px] text-[#8B95A7] truncate">
                         {v.driverName ?? 'Unassigned'}
                       </span>
@@ -343,7 +343,7 @@ export function ChargerBayCard({
                 aria-label={`Soft reset ${charger.chargePointId}`}
                 disabled={offline || busyAction !== null}
                 onClick={() => void handleSoftReset()}
-                className="px-2"
+                className="min-w-11 px-2 lg:min-w-0"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>
@@ -356,7 +356,7 @@ export function ChargerBayCard({
                 aria-label={`Unlock connector #${connector.connectorNo} on ${charger.chargePointId}`}
                 disabled={offline || busyAction !== null}
                 onClick={() => void handleUnlock()}
-                className="px-2"
+                className="min-w-11 px-2 lg:min-w-0"
               >
                 <LockOpen className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>
@@ -368,7 +368,7 @@ export function ChargerBayCard({
                 variant="ghost"
                 aria-label={`Inspect OCPP logs for ${charger.chargePointId}`}
                 onClick={() => openOcppForCharger(charger.chargePointId)}
-                className="px-2"
+                className="min-w-11 px-2 lg:min-w-0"
               >
                 <Terminal className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>

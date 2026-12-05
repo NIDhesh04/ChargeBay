@@ -1,6 +1,6 @@
 import { skipToken, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDepotStream } from '../api/useDepotStream';
-import { activate, allPages, USE_MOCKS, DEMO } from '../api/client';
+import { activate, allPages, hasPreviewChanges, startPreview, USE_MOCKS, DEMO, warmBackend, FLEET_BLUSMART_ID } from '../api/client';
 import type { LoginRequest, LoginResponse, Role } from '../api/contracts';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -42,8 +42,20 @@ interface EnterConsoleOptions {
   route?: NavRoute;
 }
 
+const driverPreview: AuthContext = {
+  userId: '00000000-0000-4000-8000-000000000005',
+  role: 'DRIVER',
+  fleetId: FLEET_BLUSMART_ID,
+  displayName: 'Asha Singh',
+};
+
 interface ConsoleContextValue {
   showLanding: boolean;
+  loginPending: boolean;
+  loginError: string;
+  cancelLogin: () => void;
+  previewConnection: 'connecting' | 'ready' | 'unavailable' | null;
+  connectLiveDemo: () => void;
   portal:import('../api/contracts').Portal | undefined;
   fleetNames:Record<string,{name:string}>;
   pauses:Set<string>;
@@ -110,10 +122,17 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
 
   const alertsAnchorRef = useRef<HTMLDivElement | null>(null);
   const [login,setLogin]=useState<LoginResponse>();
-  const auth = login ?? PERSONAS[role];
+  const [preview, setPreview] = useState<Role>();
+  const [previewConnection, setPreviewConnection] = useState<ConsoleContextValue['previewConnection']>(null);
+  const [loginPending, setLoginPending] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const auth = login ?? (preview === 'DRIVER' ? driverPreview : PERSONAS[role]);
+  useEffect(() => {
+    if (DEMO) void warmBackend().catch(() => { /* Demo remains available locally. */ });
+  }, []);
   const cache = useQueryClient();
   const signedIn = !showLanding;
-  const enabled = signedIn && login?.role !== 'DRIVER';
+  const enabled = signedIn && auth.role !== 'DRIVER';
   const key=(name:string)=>[auth.userId,name];
   const livePortal=useQuery({queryKey:key('portal'),enabled:enabled&&!USE_MOCKS,
     queryFn:apiClient.getPortal,refetchInterval:15000}).data;
@@ -187,7 +206,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!signedIn) return;
     const sync = () => {
-      if (login?.role === 'DRIVER') {
+      if (auth.role === 'DRIVER') {
         window.history.replaceState(null, '', '/driver');
         return;
       }
@@ -197,7 +216,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [login, role, signedIn]);
+  }, [auth.role, role, signedIn]);
 
   const setActiveSiteId = useCallback(
     (siteId: UUID) => {
@@ -218,6 +237,10 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     activate();
     cache.clear();
     setLogin(undefined);
+    setPreview(undefined);
+    setPreviewConnection(null);
+    setLoginPending(false);
+    setLoginError('');
     setShowLanding(true);
     window.history.replaceState(null, '', '/');
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -231,47 +254,98 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     return ()=>{clearTimeout(timer);window.removeEventListener('session-expired',expire);};
   },[login,returnToLanding]);
 
-  async function enterConsole(options?:EnterConsoleOptions) {
-    if(!options?.credentials && !DEMO) return;
-    const requested=options?.role ?? 'CPO_ADMIN';
-    const seq=++attempt.current;
-    try {
-      const result = await apiClient.login(options?.credentials ?? {
-        email: DEMO_ACCOUNTS[requested].email,
-        password: 'example-only',
-      });
-      if(seq!==attempt.current) return;
-      const next = result.role;
-      if (next === 'DRIVER') {
-        activate(result);
-        cache.clear();
-        window.history.replaceState(null, '', '/driver');
-        setLogin(result);
-        setShowLanding(false);
-        window.scrollTo({top: 0});
-        return;
-      }
-      // Keep the current dashboard and credentials until the new scope is ready.
-      const available=await allPages(q=>apiClient.getSites(q,result.accessToken));
-      if(seq!==attempt.current) return;
-      activate(result);
-      cache.clear();
-      cache.setQueryData([result.userId,'sites'],available);
-      setOcppDrawerOpen(false);
-      setVirtualDepotOpen(false);
-      setSelectedSessionId(null);
-      setReconcileSessionId(null);
-      setLogin(result);
+  function openWorkspace(next: Role, options: EnterConsoleOptions, available: Site[], result?: LoginResponse, resetScroll = true) {
+    cache.clear();
+    setOcppDrawerOpen(false);
+    setVirtualDepotOpen(false);
+    setSelectedSessionId(null);
+    setReconcileSessionId(null);
+    setLogin(result);
+    setPreview(result ? undefined : next);
+    setShowLanding(false);
+    if (next === 'DRIVER') {
+      window.history.replaceState(null, '', '/driver');
+    } else {
+      const identity = result ?? PERSONAS[next];
+      cache.setQueryData([identity.userId, 'sites'], available);
       setRoleState(next);
-      setActiveSiteIdState(available.find(s=>s.siteId===(options?.siteId ?? activeSiteId))?.siteId ?? available[0]?.siteId ?? '');
-      const route=portalRoute(next, options?.route ?? requestedRoute());
+      setActiveSiteIdState(available.find(site => site.siteId === (options.siteId ?? activeSiteId))?.siteId ?? available[0]?.siteId ?? '');
+      const route = portalRoute(next, options.route ?? requestedRoute());
       window.history.replaceState(null, '', routes[route]);
       setActiveRouteState(route);
-      setShowLanding(false);
-    } catch(error) {
-      if(seq===attempt.current && error instanceof Error && error.name!=='AbortError') toast.error(error.message);
+    }
+    if (resetScroll) window.scrollTo({top: 0});
+  }
+
+  async function connectDemo(
+    next: Role, options: EnterConsoleOptions, seq: number, explicit = false,
+  ) {
+    setPreviewConnection('connecting');
+    try {
+      await warmBackend();
+      if (seq !== attempt.current) return;
+      const result = await apiClient.login({email: DEMO_ACCOUNTS[next].email, password: 'example-only'});
+      if (seq !== attempt.current) return;
+      if (result.role !== next) throw new Error('Live demo role is misconfigured.');
+      const available = next === 'DRIVER' ? [] : await allPages(query => apiClient.getSites(query, result.accessToken));
+      if (seq !== attempt.current) return;
+      if (!explicit && hasPreviewChanges()) {
+        setPreviewConnection('ready');
+        return;
+      }
+      const route = requestedRoute() ?? options.route;
+      activate(result);
+      setPreviewConnection(null);
+      openWorkspace(next, {...options, route}, available, result, false);
+    } catch {
+      if (seq === attempt.current) setPreviewConnection('unavailable');
     }
   }
+
+  const cancelLogin = () => {
+    if (loginPending) attempt.current++;
+    setLoginPending(false);
+    setLoginError('');
+  };
+
+  async function enterConsole(options: EnterConsoleOptions = {}) {
+    if (!options.credentials && !DEMO) return;
+    const seq = ++attempt.current;
+    setLoginError('');
+    if (!options.credentials) {
+      const next = options.role ?? 'CPO_ADMIN';
+      setLoginPending(false);
+      startPreview(next === 'DRIVER' ? driverPreview : PERSONAS[next]);
+      const available = next === 'DRIVER' ? [] : (await apiClient.getSites()).content;
+      if (seq !== attempt.current) return;
+      openWorkspace(next, options, available);
+      void connectDemo(next, options, seq);
+      return;
+    }
+
+    setLoginPending(true);
+    try {
+      const result = await apiClient.login(options.credentials);
+      if (seq !== attempt.current) return;
+      const available = result.role === 'DRIVER' ? [] :
+        await allPages(query => apiClient.getSites(query, result.accessToken));
+      if (seq !== attempt.current) return;
+      activate(result);
+      setPreviewConnection(null);
+      openWorkspace(result.role, options, available, result);
+    } catch (error) {
+      if (seq === attempt.current) {
+        setLoginError(error instanceof Error && !['AbortError','TimeoutError','TypeError','SyntaxError'].includes(error.name)
+          ? error.message : 'The live server could not be reached. Try again in a moment.');
+      }
+    } finally {
+      if (seq === attempt.current) setLoginPending(false);
+    }
+  }
+
+  const connectLiveDemo = () => {
+    if (preview) void connectDemo(preview, {}, ++attempt.current, true);
+  };
   const setRole = (next: Role) => {
     if (DEMO && (showLanding || next !== auth.role)) {
       void enterConsole({ role: next, route: next === 'FLEET_MANAGER' ? 'fleet' : 'ops' });
@@ -310,6 +384,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
 
   const value: ConsoleContextValue = {
     showLanding, portal, fleetNames, pauses,
+    loginPending, loginError, cancelLogin, previewConnection, connectLiveDemo,
     enterConsole,
     returnToLanding,
     role,

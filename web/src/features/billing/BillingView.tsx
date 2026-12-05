@@ -1,3 +1,4 @@
+import { RecordCell } from '../../shared/ui/RecordCell';
 import {
   Clock,
   Download,
@@ -92,7 +93,7 @@ export function BillingView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
           <div className="text-right">
             <div className="text-[10px] uppercase tracking-wider text-[#5E687A]">Total Billed</div>
             <div className="tabular-mono font-semibold text-[#F3F5F8]">
@@ -230,8 +231,8 @@ export function BillingView() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left min-w-[1040px]">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="record-table w-full border-collapse text-left min-w-[1040px]">
             <thead>
               <tr className="border-b border-[#232A38] bg-[#0B0D11]/60 text-[11px] font-medium uppercase tracking-wider text-[#8B95A7]">
                 <th className="py-2.5 px-3.5">Statement reference</th>
@@ -273,15 +274,15 @@ export function BillingView() {
                       key={`${row.fleetId}-${row.cycle}`}
                       className="hover:bg-[#191F2B]/70 transition-colors"
                     >
-                      <td className="py-2.5 px-3.5 tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
+                      <RecordCell label="Statement" primary className="py-2.5 px-3.5 tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
                         {row.invoiceNumber}
-                      </td>
+                      </RecordCell>
                       {role === 'CPO_ADMIN' && (
-                        <td className="py-2.5 px-3 text-[#F3F5F8] whitespace-nowrap">
+                        <RecordCell label="Fleet" className="py-2.5 px-3 text-[#F3F5F8] whitespace-nowrap">
                           {row.fleetName}
-                        </td>
+                        </RecordCell>
                       )}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <RecordCell label="Billing period" className="py-2.5 px-3 whitespace-nowrap">
                         <div className="tabular-mono text-[#F3F5F8]">
                           {formatCycleLabel(row.cycle)}{' '}
                           <span className="text-[#5E687A]">({row.cycle})</span>
@@ -289,25 +290,25 @@ export function BillingView() {
                         <div className="tabular-mono text-[11px] text-[#8B95A7]">
                           {row.sessionCount} sessions · {formatKwh(row.energyKwh, 1)}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Energy subtotal" className="py-2.5 px-3 text-right tabular-mono text-[#F3F5F8] whitespace-nowrap">
                         {formatInr(row.energySubtotalInr)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Idle fees" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {formatInr(row.idleInr)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="CGST" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {formatInr(row.cgstInr)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="SGST" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {formatInr(row.sgstInr)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Grand total" className="py-2.5 px-3 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
                         {formatInr(row.totalInr)}
-                      </td>
+                      </RecordCell>
 
-                      <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <RecordCell label="Exports" className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                        <div className="flex flex-wrap xl:justify-end items-center gap-1.5">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -327,7 +328,7 @@ export function BillingView() {
                             <span>Export CSV</span>
                           </Button>
                         </div>
-                      </td>
+                      </RecordCell>
                     </tr>
                   );
                 })

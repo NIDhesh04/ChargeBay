@@ -10,6 +10,7 @@ const OcppInspectorDrawer = lazy(() => import('./features/ocpp-inspector/OcppIns
 const OpsDashboardView = lazy(() => import('./features/ops-dashboard/OpsDashboardView').then(module => ({default: module.OpsDashboardView})));
 const ReconcileModal = lazy(() => import('./features/ops-dashboard/ReconcileModal').then(module => ({default: module.ReconcileModal})));
 const VirtualDepotDrawer = lazy(() => import('./features/virtual-depot/VirtualDepotDrawer').then(module => ({default: module.VirtualDepotDrawer})));
+import { DemoConnectionBanner } from './shared/ui/DemoConnectionBanner';
 import { AppShell } from './shared/layout/AppShell';
 import { ConsoleProvider, useConsole } from './shared/state/ConsoleContext';
 
@@ -27,6 +28,7 @@ function PortalWorkspace() {
   return (
     <>
       <AppShell>
+        <DemoConnectionBanner />
         {activeRoute === 'ops' && role === 'CPO_ADMIN' && <OpsDashboardView />}
         {activeRoute === 'fleet' && <FleetMatrixView />}
         {activeRoute === 'sessions' && <SessionsLedgerView />}

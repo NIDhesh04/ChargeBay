@@ -29,14 +29,14 @@ import type {
   Vehicle,
 } from './contracts';
 import type { LoginRequest, LoginResponse, StreamTokenResponse, ProblemDetail, ActiveSessionResponse, VehiclesResponse, PageResponse } from './contracts';
-import { mockEngine, FLEET_DIRECTORY as mockFleets, MANESAR_SITE_ID as mockManesar,
+import { mockEngine, FLEET_DIRECTORY as mockFleets, MANESAR_SITE_ID,
   GURUGRAM_SITE_ID, FLEET_BLUSMART_ID, SITE_SANCTIONED_KW, type AuthContext, type InvoiceBreakdown as MockStatement } from './mockEngine';
-export { GURUGRAM_SITE_ID, FLEET_BLUSMART_ID, SITE_SANCTIONED_KW };
+export { GURUGRAM_SITE_ID, FLEET_BLUSMART_ID, MANESAR_SITE_ID, SITE_SANCTIONED_KW };
 export type { AuthContext };
 export type InvoiceBreakdown = Omit<MockStatement,'status'>;
 export const DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
 
-export const USE_MOCKS = !DEMO && import.meta.env.VITE_USE_MOCK === 'true';
+export let USE_MOCKS = !DEMO && import.meta.env.VITE_USE_MOCK === 'true';
 
 export const DEMO_ACCOUNTS = {
   CPO_ADMIN: { label: 'CPO Admin', email: 'admin@example.in' },
@@ -44,7 +44,6 @@ export const DEMO_ACCOUNTS = {
   DRIVER: { label: 'Driver', email: 'asha@example.in' },
 } satisfies Record<Role, { label: string; email: string }>;
 export const DEMO_ROLES = ['CPO_ADMIN', 'FLEET_MANAGER', 'DRIVER'] as const;
-export const MANESAR_SITE_ID = USE_MOCKS ? mockManesar : '10000000-0000-4000-8000-000000000020';
 const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const API_BASE = base.endsWith('/api/v1') ? base : base + '/api/v1';
 
@@ -64,11 +63,67 @@ export const PERSONAS: Record<Exclude<Role, 'DRIVER'>, AuthContext> = {
 };
 
 let token: string | undefined;
+let activeUserId: UUID | undefined;
 let scope = new AbortController();
 export function activate(login?: LoginResponse) {
   scope.abort();
   scope = new AbortController();
   token = login?.accessToken;
+  activeUserId = login?.userId;
+  USE_MOCKS = !DEMO && import.meta.env.VITE_USE_MOCK === 'true';
+}
+
+let previewChanged = false;
+export function startPreview(auth: AuthContext) {
+  const continuing = DEMO && USE_MOCKS;
+  activate();
+  activeUserId = auth.userId;
+  USE_MOCKS = true;
+  mockEngine.initialize();
+  if (!continuing) previewChanged = false;
+}
+
+function requireCurrentUser(auth: AuthContext) {
+  // Reject actions queued by a view that was replaced during a role or data-source switch.
+  if (auth.userId !== activeUserId) throw new DOMException('The dashboard session changed.', 'AbortError');
+}
+
+export function hasPreviewChanges() { return previewChanged; }
+
+function simulate<T>(command: () => T): T {
+  const result = command();
+  previewChanged = true;
+  return result;
+}
+
+let warming: Promise<void> | undefined;
+let lastReadyAt = 0;
+
+export function warmBackend(): Promise<void> {
+  if (warming) return warming;
+  if (Date.now() - lastReadyAt < 10_000) return Promise.resolve();
+  warming = (async () => {
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(API_BASE + '/health', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(Math.min(12_000, deadline - Date.now())),
+        });
+        if (response.ok && (await response.json())?.status === 'UP') {
+          lastReadyAt = Date.now();
+          return;
+        }
+      } catch {
+        // Render can return an HTML wake-up page or a network error while starting.
+      }
+      const delay = Math.min(4000, deadline - Date.now());
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    }
+    throw new Error('The live backend is still unavailable.');
+  })().finally(() => { warming = undefined; });
+  return warming;
 }
 
 export class ApiError extends Error {
@@ -82,13 +137,14 @@ async function request(path: string, init?: RequestInit) {
   if (!headers.has('Accept')) headers.set('Accept','application/json, application/problem+json');
   if (init?.body) headers.set('Content-Type','application/json');
   if (path !== '/auth/login' && token && !headers.has('Authorization')) headers.set('Authorization','Bearer '+token);
-  const signal = scope.signal;
+  const signal = AbortSignal.any([scope.signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(90_000)]);
   const response = await fetch(API_BASE+path, {...init, headers, signal});
   if (!response.ok) {
     const problem: ProblemDetail | null = await response.json().catch(() => null);
     if (!signal.aborted && headers.get('Authorization')==='Bearer '+token && response.status===401 && path!=='/auth/login')
       window.dispatchEvent(new Event('session-expired'));
     if (problem?.errorCode) throw new ApiError(problem);
+    if (response.status >= 500) throw new Error('The live backend is temporarily unavailable. Try again in a moment.');
     throw new Error(`HTTP ${response.status} ${response.statusText}`);
   }
   return response;
@@ -115,10 +171,14 @@ export async function allPages<T>(get:(query:PageQuery)=>Promise<PageResponse<T>
 export const apiClient = {
   login: (body:LoginRequest) => fetchJson<LoginResponse>('/auth/login',{method:'POST',body:JSON.stringify(body)}),
   streamToken: () => fetchJson<StreamTokenResponse>('/auth/stream-token',{method:'POST'}),
-  getActiveSession: () => fetchJson<ActiveSessionResponse>('/driver/active-session'),
-  getDriverVehicles: (query?:PageQuery) => fetchJson<VehiclesResponse>('/driver/vehicles'+queryString(query)),
+  getActiveSession: (auth: AuthContext) => USE_MOCKS
+    ? Promise.resolve(mockEngine.getActiveSession(auth))
+    : fetchJson<ActiveSessionResponse>('/driver/active-session'),
+  getDriverVehicles: (auth: AuthContext, query?: PageQuery) => USE_MOCKS
+    ? Promise.resolve(mockEngine.getDriverVehicles(auth, query))
+    : fetchJson<VehiclesResponse>('/driver/vehicles'+queryString(query)),
   async getSites(query?:PageQuery, pendingToken?:string) {
-    return USE_MOCKS ? mockEngine.getSites(query) : fetchJson<SitesResponse>('/sites'+queryString(query),
+    return USE_MOCKS && !pendingToken ? mockEngine.getSites(query) : fetchJson<SitesResponse>('/sites'+queryString(query),
       pendingToken ? {headers:{Authorization:'Bearer '+pendingToken}} : undefined);
   },
   async getSiteLoad(id:UUID) {
@@ -183,7 +243,8 @@ export const apiClient = {
     chargerId: UUID,
     body: RemoteStartRequest,
   ): Promise<CommandResponse> {
-    if (USE_MOCKS) return mockEngine.remoteStart(auth, chargerId, body);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.remoteStart(auth, chargerId, body));
     return fetchJson<CommandResponse>(`/chargers/${chargerId}/remote-start`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -195,7 +256,8 @@ export const apiClient = {
     chargerId: UUID,
     body: RemoteStopRequest,
   ): Promise<CommandResponse> {
-    if (USE_MOCKS) return mockEngine.remoteStop(auth, chargerId, body);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.remoteStop(auth, chargerId, body));
     return fetchJson<CommandResponse>(`/chargers/${chargerId}/remote-stop`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -207,7 +269,8 @@ export const apiClient = {
     chargerId: UUID,
     body: ResetRequest,
   ): Promise<CommandResponse> {
-    if (USE_MOCKS) return mockEngine.resetCharger(auth, chargerId, body);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.resetCharger(auth, chargerId, body));
     return fetchJson<CommandResponse>(`/chargers/${chargerId}/commands/reset`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -219,7 +282,8 @@ export const apiClient = {
     chargerId: UUID,
     body: UnlockRequest,
   ): Promise<CommandResponse> {
-    if (USE_MOCKS) return mockEngine.unlockConnector(auth, chargerId, body);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.unlockConnector(auth, chargerId, body));
     return fetchJson<CommandResponse>(`/chargers/${chargerId}/commands/unlock`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -227,14 +291,16 @@ export const apiClient = {
   },
 
   async reconcileSession(auth: AuthContext, sessionId: UUID): Promise<SessionDetail> {
-    if (USE_MOCKS) return mockEngine.reconcileSession(auth, sessionId);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.reconcileSession(auth, sessionId));
     return fetchJson<SessionDetail>(`/sessions/${sessionId}/reconcile`, {
       method: 'POST',
     });
   },
 
   async triggerScenario(auth: AuthContext, action: SimulatorScenario): Promise<ScenarioResponse> {
-    if (USE_MOCKS) return mockEngine.triggerScenario(auth, action);
+    requireCurrentUser(auth);
+    if (USE_MOCKS) return simulate(() => mockEngine.triggerScenario(auth, action));
     return fetchJson<ScenarioResponse>(`/simulator/scenarios/${action}`, {
       method: 'POST',
     });

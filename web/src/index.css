@@ -52,6 +52,67 @@
   font-variant-numeric: tabular-nums;
 }
 
+.record-label {
+  display: none;
+}
+
+@media (width < 80rem) {
+  .record-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .record-table thead {
+    display: none;
+  }
+
+  .record-table tbody,
+  .record-table tbody > tr {
+    display: block;
+  }
+
+  .record-table td {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .record-table td:has(.record-label) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.375rem 0.75rem;
+    text-align: start;
+  }
+
+  .record-table td[data-primary] {
+    padding-block: 0.75rem;
+    background: #0b0d11;
+    font-size: 0.875rem;
+  }
+
+  .record-table td:has(.record-label):last-child {
+    padding-bottom: 0.75rem;
+  }
+
+  .record-table td:has(.record-label):last-child:has(button) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .record-table .record-label {
+    display: block;
+    color: #8b95a7;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .record-table .record-value {
+    min-width: 0;
+  }
+}
+
 .machined-surface {
   background-color: #12161E;
   border: 1px solid #232A38;

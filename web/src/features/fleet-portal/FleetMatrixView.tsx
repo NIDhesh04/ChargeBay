@@ -1,3 +1,4 @@
+import { RecordCell } from '../../shared/ui/RecordCell';
 import { ArrowUpDown, ChevronRight, Search, Truck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { MatrixRow } from '../../shared/api/contracts';
@@ -10,9 +11,15 @@ import {
   parseDecimal,
 } from '../../shared/lib/formatters';
 import { useConsole } from '../../shared/state/ConsoleContext';
-import { SkeletonBlock, StatusBadge, type SemanticTone } from '../../shared/ui/Primitives';
+import { Button, SkeletonBlock, StatusBadge, type SemanticTone } from '../../shared/ui/Primitives';
 
-type SortKey = 'registration' | 'energy' | 'cost' | 'duration';
+const sortOptions = [
+  { id: 'registration', label: 'Vehicle' },
+  { id: 'energy', label: 'Delivered' },
+  { id: 'cost', label: 'Cost' },
+  { id: 'duration', label: 'Duration' },
+] as const;
+type SortKey = (typeof sortOptions)[number]['id'];
 
 function SocTrajectoryBar({ startSoc, endSoc }: { startSoc: number | null; endSoc: number | null }) {
   if (startSoc === null && endSoc === null) {
@@ -139,15 +146,30 @@ export function FleetMatrixView() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter vehicle reg, driver, depot..."
             aria-label="Search fleet matrix"
-            className="w-full h-8 pl-8 pr-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
+            className="w-full min-h-11 lg:min-h-8 pl-8 pr-3 rounded-md bg-[#080A0E] border border-[#232A38] text-base lg:text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F] focus:ring-1 focus:ring-sky-400/60"
           />
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 xl:hidden">
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+          Sort by
+          <select value={sortKey} onChange={event => {
+            const option = sortOptions.find(item => item.id === event.target.value);
+            if (option) setSortKey(option.id);
+          }} className="min-h-11 min-w-0 flex-1 rounded-md border border-[#313B4F] bg-[#080A0E] px-2 text-base">
+            {sortOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select>
+        </label>
+        <Button aria-label="Reverse sort order" onClick={() => setSortAsc(value => !value)}>
+          <ArrowUpDown className="size-4" aria-hidden="true" /> {sortAsc ? 'Ascending' : 'Descending'}
+        </Button>
+      </div>
+
       {/* High-Density Operational Table */}
       <div className="machined-surface rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left min-w-[920px]">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="record-table w-full border-collapse text-left min-w-[920px]">
             <thead>
               <tr className="border-b border-[#232A38] bg-[#0B0D11]/60 text-[11px] font-medium uppercase tracking-wider text-[#8B95A7]">
                 <th className="py-2.5 px-3.5">
@@ -257,25 +279,28 @@ export function FleetMatrixView() {
                           : 'opacity-70 cursor-default',
                       )}
                     >
-                      <td className="py-2.5 px-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="tabular-mono font-semibold text-[#F3F5F8]">
+                      <RecordCell label="Vehicle" primary className="py-2.5 px-3.5">
+                        {latestSession ? (
+                          <button type="button" aria-label={`View latest session for ${vehicle.registration}`}
+                            className="flex min-h-11 items-center gap-1.5 text-left tabular-mono font-semibold xl:min-h-0"
+                            onClick={event => {
+                              event.stopPropagation();
+                              setSelectedSessionId(latestSession.sessionId);
+                            }}>
                             {vehicle.registration}
-                          </span>
-                          {latestSession && (
-                            <ChevronRight className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
-                          )}
-                        </div>
-                      </td>
+                            <ChevronRight className="size-3.5 shrink-0 text-[#8B95A7]" />
+                          </button>
+                        ) : <span className="tabular-mono font-semibold">{vehicle.registration}</span>}
+                      </RecordCell>
                       {role === 'CPO_ADMIN' && (
-                        <td className="py-2.5 px-3 text-[#8B95A7] whitespace-nowrap">
+                        <RecordCell label="Fleet" className="py-2.5 px-3 text-[#8B95A7] whitespace-nowrap">
                           {FLEET_DIRECTORY[vehicle.fleetId]?.name ?? 'Fleet'}
-                        </td>
+                        </RecordCell>
                       )}
-                      <td className="py-2.5 px-3 text-[#F3F5F8] whitespace-nowrap">
+                      <RecordCell label="Driver" className="py-2.5 px-3 text-[#F3F5F8] whitespace-nowrap">
                         {vehicle.driverName ?? 'Unassigned'}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Depot & connector" className="py-2.5 px-3 whitespace-nowrap">
                         {latestSession ? (
                           <div>
                             <span className="text-[#F3F5F8]">{latestSession.siteName}</span>
@@ -288,30 +313,30 @@ export function FleetMatrixView() {
                         ) : (
                           <span className="text-[#5E687A]">Not docked</span>
                         )}
-                      </td>
-                      <td className="py-2.5 px-3">
+                      </RecordCell>
+                      <RecordCell label="Status" className="py-2.5 px-3">
                         <StatusBadge tone={tone} label={statusLabel} />
-                      </td>
-                      <td className="py-2.5 px-3 tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Duration" className="py-2.5 px-3 tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {latestSession ? formatDuration(latestSession.durationSeconds) : '—'}
-                      </td>
-                      <td className="py-2.5 px-3">
+                      </RecordCell>
+                      <RecordCell label="SoC progress" className="py-2.5 px-3">
                         <SocTrajectoryBar
                           startSoc={latestSession?.startSocPct ?? null}
                           endSoc={latestSession?.socPct ?? null}
                         />
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono font-medium text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Delivered" className="py-2.5 px-3 text-right tabular-mono font-medium text-[#F3F5F8] whitespace-nowrap">
                         {latestSession ? formatKwh(latestSession.energyKwh, 2) : '—'}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Average power" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {latestSession
                           ? latestSession.averageKw===null?'—':formatKw(latestSession.averageKw, 1)
                           : '—'}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Cost" className="py-2.5 px-3.5 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
                         {latestSession ? formatInr(latestSession.runningCostInr) : '—'}
-                      </td>
+                      </RecordCell>
                     </tr>
                   );
                 })

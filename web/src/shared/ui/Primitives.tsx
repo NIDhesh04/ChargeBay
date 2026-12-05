@@ -20,10 +20,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap shrink-0 select-none',
+          'inline-flex items-center justify-center gap-1.5 rounded-md font-medium max-w-full select-none text-center leading-tight lg:whitespace-nowrap',
           'transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none',
           'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B0D11]',
-          size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-[13px]',
+          size === 'sm' ? 'min-h-11 py-1.5 lg:min-h-7 px-2.5 text-xs' : 'min-h-11 py-1.5 lg:min-h-8 px-3 text-[13px]',
           variant === 'primary' &&
             'bg-[#F3F5F8] text-[#0B0D11] hover:bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]',
           variant === 'emerald' &&
@@ -131,18 +131,18 @@ export function SlideOverDrawer({
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', stiffness: 380, damping: 36 }}
                 className={cn(
-                  'fixed inset-y-0 right-0 z-50 flex flex-col bg-[#12161E] border-l border-[#232A38]',
+                  'fixed top-0 right-0 z-50 flex h-dvh max-w-full flex-col bg-[#12161E] border-l border-[#232A38]',
                   'shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] focus:outline-none',
                   widthClass,
                 )}
               >
                 <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[#232A38] shrink-0">
                   <div className="min-w-0">
-                    <Dialog.Title className="text-sm font-semibold tracking-[-0.01em] text-[#F3F5F8] truncate">
+                    <Dialog.Title className="text-sm font-semibold tracking-[-0.01em] text-[#F3F5F8] break-words sm:truncate">
                       {title}
                     </Dialog.Title>
                     {subtitle && (
-                      <Dialog.Description className="text-xs text-[#8B95A7] mt-0.5 truncate">
+                      <Dialog.Description className="text-xs text-[#8B95A7] mt-0.5 break-words sm:truncate">
                         {subtitle}
                       </Dialog.Description>
                     )}
@@ -153,7 +153,7 @@ export function SlideOverDrawer({
                       <button
                         type="button"
                         aria-label="Close drawer"
-                        className="h-7 w-7 inline-flex items-center justify-center rounded-md text-[#8B95A7] hover:text-[#F3F5F8] hover:bg-[#191F2B] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400"
+                        className="size-11 lg:size-7 inline-flex items-center justify-center rounded-md text-[#8B95A7] hover:text-[#F3F5F8] hover:bg-[#191F2B] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400"
                       >
                         <X className="h-4 w-4" strokeWidth={1.5} />
                       </button>

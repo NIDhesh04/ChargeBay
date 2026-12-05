@@ -204,7 +204,7 @@ export function OcppInspectorDrawer() {
       {/* Sticky Filter Toolbar */}
       <div className="p-3 border-b border-[#232A38] bg-[#12161E] space-y-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <select className="bg-slate-900 text-xs p-2 rounded" aria-label="Log source" value={history}
+          <select className="min-h-11 max-w-full bg-slate-900 text-base lg:min-h-7 lg:text-xs p-2 rounded" aria-label="Log source" value={history}
             onChange={e=>{setHistory(e.target.value);setPage(0);setCpSearch('');setPaused(false);}}>
             <option value="">Live buffer</option>
             {allChargers.map(c=><option key={c.chargerId} value={c.chargerId}>History · {c.chargePointId}</option>)}
@@ -214,7 +214,7 @@ export function OcppInspectorDrawer() {
             {saved.isLoading?'Loading…':(page+1)+' / '+Math.max(1,saved.data?.totalPages ?? 0)}
             <Button disabled={page+1 >= (saved.data?.totalPages ?? 0)} onClick={()=>setPage(page+1)}>Next</Button>
           </div>}
-          <div className="relative flex-1 min-w-[150px]">
+          <div className="relative flex-1 min-w-0 basis-full sm:basis-auto sm:min-w-[150px]">
             <Search
               className="h-3.5 w-3.5 text-[#5E687A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
               strokeWidth={1.5}
@@ -225,7 +225,7 @@ export function OcppInspectorDrawer() {
               onChange={(e) => setCpSearch(e.target.value)}
               placeholder="chargePointId (e.g. GGM-DC-01)"
               aria-label="Filter by chargePointId"
-              className="w-full h-7 pl-8 pr-2.5 rounded-md bg-[#080A0E] border border-[#232A38] tabular-mono text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F]"
+              className="w-full min-h-11 lg:min-h-7 pl-8 pr-2.5 rounded-md bg-[#080A0E] border border-[#232A38] tabular-mono text-base lg:text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F]"
             />
           </div>
 
@@ -234,7 +234,7 @@ export function OcppInspectorDrawer() {
             aria-label="Filter by OCPP action"
             value={actionFilter}
             onChange={(e) => {setPage(0);setActionFilter(e.target.value)}}
-            className="h-7 px-2 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F]"
+            className="min-h-11 lg:min-h-7 max-w-full px-2 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F]"
           >
             {ACTION_OPTIONS.map((a) => (
               <option key={a} value={a}>
@@ -244,7 +244,7 @@ export function OcppInspectorDrawer() {
           </select>
 
           {/* Direction Segmented Toggle */}
-          <div className="inline-flex items-center p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
+          <div className="inline-flex max-w-full flex-wrap items-center p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
             {(
               [
                 { id: 'ALL', label: 'ALL' },
@@ -257,7 +257,7 @@ export function OcppInspectorDrawer() {
                 type="button"
                 onClick={() => {setPage(0);setDirFilter(d.id)}}
                 className={cn(
-                  'h-6 px-2 rounded text-[11px] tabular-mono font-medium transition-colors',
+                  'min-h-11 min-w-11 lg:min-h-6 lg:min-w-0 px-2 rounded text-[11px] tabular-mono font-medium transition-colors',
                   dirFilter === d.id
                     ? 'bg-[#191F2B] text-[#F3F5F8]'
                     : 'text-[#5E687A] hover:text-[#8B95A7]',
@@ -275,7 +275,7 @@ export function OcppInspectorDrawer() {
               type="button"
               onClick={() => setErrorsOnly((v) => !v)}
               className={cn(
-                'h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors',
+                'min-h-11 lg:min-h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors',
                 errorsOnly
                   ? 'bg-red-500/15 border-red-500/40 text-red-400'
                   : 'bg-[#080A0E] border-[#232A38] text-[#8B95A7] hover:text-[#F3F5F8]',
@@ -348,7 +348,7 @@ export function OcppInspectorDrawer() {
                 <button
                   type="button"
                   onClick={() => setExpandedId(isExpanded ? null : frame.logId)}
-                  className="w-full px-3 py-2 flex items-center gap-2 text-left focus-visible:outline-none focus-visible:bg-[#191F2B]"
+                  className="w-full min-h-11 px-3 py-2 flex flex-wrap items-center gap-2 sm:flex-nowrap text-left focus-visible:outline-none focus-visible:bg-[#191F2B]"
                 >
                   {isExpanded ? (
                     <ChevronDown className="h-3.5 w-3.5 text-[#5E687A] shrink-0" strokeWidth={1.5} />
@@ -374,14 +374,14 @@ export function OcppInspectorDrawer() {
                   </span>
 
                   {/* ChargePoint ID */}
-                  <span className="tabular-mono text-[11px] font-medium text-[#F3F5F8] shrink-0 w-[82px] truncate">
+                  <span className="tabular-mono text-[11px] font-medium text-[#F3F5F8] min-w-0 sm:w-[82px] sm:shrink-0 break-all sm:truncate">
                     {frame.chargePointId}
                   </span>
 
                   {/* Action / Error */}
                   <span
                     className={cn(
-                      'tabular-mono text-xs truncate flex-1',
+                      'tabular-mono text-xs basis-full break-all sm:basis-auto sm:flex-1 sm:truncate',
                       isError
                         ? 'text-red-400 font-medium'
                         : frame.action === 'SetChargingProfile'
@@ -408,7 +408,7 @@ export function OcppInspectorDrawer() {
 
                     {remediation && (
                       <div className="rounded-md bg-[#12161E] border border-red-500/35 p-3 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex items-center gap-1.5 text-xs font-semibold text-red-400">
                             <Wrench className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
                             <span>Diagnostic &amp; Remediation Card</span>

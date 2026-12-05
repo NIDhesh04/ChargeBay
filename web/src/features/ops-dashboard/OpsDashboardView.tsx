@@ -89,7 +89,7 @@ export function OpsDashboardView() {
           <SkeletonBlock className="h-4 w-64" />
           <SkeletonBlock className="h-5 w-full" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="machined-surface rounded-lg p-4 h-48 space-y-3">
               <SkeletonBlock className="h-4 w-32" />
@@ -114,7 +114,7 @@ export function OpsDashboardView() {
             </span>
             <Zap className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
               {currentKwNum.toFixed(1)}{' '}
               <span className="text-xs font-normal text-[#8B95A7]">
@@ -141,7 +141,7 @@ export function OpsDashboardView() {
             </span>
             <ShieldCheck className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
               {load.uptimePct !== null ? `${load.uptimePct.toFixed(1)}%` : '—'}
             </span>
@@ -162,7 +162,7 @@ export function OpsDashboardView() {
             </span>
             <Activity className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
               {activeChargingCount}{' '}
               <span className="text-xs font-normal text-[#8B95A7]">active</span>
@@ -187,7 +187,7 @@ export function OpsDashboardView() {
             </span>
             <IndianRupee className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
               {today ? formatInr(today.billedInr) : '—'}
             </span>
@@ -220,7 +220,7 @@ export function OpsDashboardView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
           {bays.map(({charger,connector,id}) => (
             <ChargerBayCard
               key={id}
@@ -282,7 +282,7 @@ export function OpsDashboardView() {
                     />
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-[#F3F5F8]">{alert.message}</div>
-                      <div className="mt-0.5 flex items-center gap-2 tabular-mono text-[11px] text-[#8B95A7]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 tabular-mono text-[11px] text-[#8B95A7]">
                         <span>{ch?.chargePointId ?? alert.chargerId.slice(0, 8)}</span>
                         <span>·</span>
                         <span>{formatIstTime(alert.createdAt)} IST</span>
@@ -298,7 +298,7 @@ export function OpsDashboardView() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex max-w-full flex-wrap items-center gap-2">
                     {ch && (
                       <Button
                         size="sm"

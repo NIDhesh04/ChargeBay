@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BatteryCharging, LogOut, Zap } from 'lucide-react';
 import { allPages, apiClient, ApiError, DEMO } from '../../shared/api/client';
 import type { Charger, Connector, SessionDetail, UUID } from '../../shared/api/contracts';
+import { DemoConnectionBanner } from '../../shared/ui/DemoConnectionBanner';
 import { RoleSwitcher } from '../../shared/ui/RoleSwitcher';
 import { useConsole } from '../../shared/state/ConsoleContext';
 
@@ -56,7 +57,7 @@ function ReceiptView({ session, done }: { session: SessionDetail; done: () => vo
 }
 
 export default function DriverView() {
-  const { auth, returnToLanding, sseStatus } = useConsole();
+  const { auth, returnToLanding, sseStatus, previewConnection } = useConsole();
   const cache = useQueryClient();
   const key = (name: string) => [auth.userId, name];
   const receiptKey = `chargebay:driver-session:${auth.userId}`;
@@ -70,9 +71,9 @@ export default function DriverView() {
 
   const chargers = useQuery({ queryKey: key('chargers'), queryFn: () => allPages(apiClient.getChargers),
     refetchInterval: fallback, refetchIntervalInBackground: true });
-  const active = useQuery({ queryKey: key('active-session'), queryFn: apiClient.getActiveSession,
+  const active = useQuery({ queryKey: key('active-session'), queryFn: () => apiClient.getActiveSession(auth),
     refetchInterval: pendingUntil || stoppingId ? pollMs : fallback, refetchIntervalInBackground: true });
-  const vehicles = useQuery({ queryKey: key('driver-vehicles'), queryFn: () => allPages(apiClient.getDriverVehicles) });
+  const vehicles = useQuery({ queryKey: key('driver-vehicles'), queryFn: () => allPages(query => apiClient.getDriverVehicles(auth, query)) });
   const session = active.data?.session;
   const sessionId = session?.sessionId;
   const final = useQuery({
@@ -136,17 +137,18 @@ export default function DriverView() {
 
   return (
     <main className={`min-h-dvh bg-[#0b0e13] px-4 py-6 text-slate-100 ${DEMO ? 'pb-24' : ''}`}>
-      {DEMO && <div className="fixed bottom-3 left-3 z-40"><RoleSwitcher /></div>}
+      {DEMO && <div className="fixed bottom-3 inset-x-3 z-40 w-fit max-w-[calc(100%_-_1.5rem)]"><RoleSwitcher /></div>}
       <div className="mx-auto max-w-md space-y-4">
-        <header className="flex items-center justify-between gap-2">
+        <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="flex items-center gap-2 font-bold"><Zap className="size-4 text-emerald-400" /> ChargeBay</p>
-            <p className="text-xs text-slate-400">{auth.displayName} · {sseStatus === 'LIVE' ? 'Live' : 'Polling while reconnecting'}</p>
+            <p className="text-xs text-slate-400">{auth.displayName} · {previewConnection ? 'Simulation' : sseStatus === 'LIVE' ? 'Live' : 'Polling while reconnecting'}</p>
           </div>
           <button onClick={returnToLanding} className={`${button} flex items-center gap-2 text-slate-300`}>
             <LogOut className="size-4" /> Sign out
           </button>
         </header>
+        <DemoConnectionBanner />
         {notice && <p role="alert" className="rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-200">{notice}</p>}
         {active.isError && <p role="alert" className="text-sm text-rose-300">Could not refresh the current session.</p>}
         {session ? (
@@ -199,7 +201,7 @@ export default function DriverView() {
             <label className="my-4 block text-sm text-slate-300">
               Assigned vehicle
               <select value={chosenVehicle?.vehicleId ?? ''} onChange={event => setVehicleId(event.target.value)}
-                className="mt-2 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#0b0e13] px-3">
+                className="mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-[#0b0e13] px-3 text-base">
                 {!chosenVehicle && <option value="">{vehicles.isPending ? 'Loading vehicles…' : 'No assigned vehicle found'}</option>}
                 {vehicles.data?.map(vehicle => <option key={vehicle.vehicleId} value={vehicle.vehicleId}>{vehicle.registration}</option>)}
               </select>

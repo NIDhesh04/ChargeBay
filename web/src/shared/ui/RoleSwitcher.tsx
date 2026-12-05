@@ -23,8 +23,8 @@ export function RoleSwitcher({ layout = 'inline' }: { layout?: Layout }) {
         return (
           <button key={role} type="button" title={label} aria-label={label} aria-pressed={active}
             onClick={() => setRole(role)}
-            className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded text-center text-xs font-medium focus-visible:outline focus-visible:outline-emerald-400 ${stacked ? 'flex-col px-0.5 py-1.5' : 'px-2'} ${active ? 'bg-slate-700 text-white' : 'hover:bg-slate-800'}`}>
-            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded text-center text-xs font-medium focus-visible:outline focus-visible:outline-emerald-400 ${stacked ? 'flex-col px-0.5 py-1.5' : 'px-1.5 sm:px-2'} ${active ? 'bg-slate-700 text-white' : 'hover:bg-slate-800'}`}>
+            <Icon className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
             {!iconOnly && <span className={stacked ? 'flex min-h-7 items-center leading-[14px]' : 'leading-tight'}>{label}</span>}
           </button>
         );

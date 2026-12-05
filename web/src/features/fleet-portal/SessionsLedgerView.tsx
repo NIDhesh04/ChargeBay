@@ -1,3 +1,4 @@
+import { RecordCell } from '../../shared/ui/RecordCell';
 import { ChevronRight, ListChecks, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ChargerType } from '../../shared/api/contracts';
@@ -99,7 +100,7 @@ export function SessionsLedgerView() {
       <div className="machined-surface rounded-lg p-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Segmented Tabs */}
-          <div className="inline-flex items-center p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
             {statusTabs.map((tab) => {
               const active = statusFilter === tab.id;
               return (
@@ -108,7 +109,7 @@ export function SessionsLedgerView() {
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
                   className={cn(
-                    'h-7 px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap',
+                    'min-h-11 lg:min-h-7 px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap',
                     active
                       ? 'bg-[#191F2B] text-[#F3F5F8] border border-[#313B4F]'
                       : 'text-[#8B95A7] hover:text-[#F3F5F8] border border-transparent',
@@ -125,7 +126,7 @@ export function SessionsLedgerView() {
             aria-label="Filter by depot"
             value={siteFilter}
             onChange={(e) => setSiteFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F]"
+            className="min-h-11 lg:min-h-8 max-w-full px-2.5 rounded-md bg-[#080A0E] border border-[#232A38] text-base lg:text-xs text-[#F3F5F8] focus:outline-none focus:border-[#313B4F]"
           >
             <option value="ALL">All Depots</option>
             {sites.map((s) => (
@@ -136,14 +137,14 @@ export function SessionsLedgerView() {
           </select>
 
           {/* Connector Type Toggle */}
-          <div className="inline-flex items-center p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]">
             {(['ALL', 'DC', 'AC'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTypeFilter(t)}
                 className={cn(
-                  'h-7 px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap',
+                  'min-h-11 lg:min-h-7 px-2.5 rounded text-xs font-medium transition-colors whitespace-nowrap',
                   typeFilter === t
                     ? 'bg-[#191F2B] text-[#F3F5F8] border border-[#313B4F]'
                     : 'text-[#8B95A7] hover:text-[#F3F5F8] border border-transparent',
@@ -167,15 +168,15 @@ export function SessionsLedgerView() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search vehicle, bay, session ID..."
             aria-label="Search sessions"
-            className="w-full h-8 pl-8 pr-3 rounded-md bg-[#080A0E] border border-[#232A38] text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F]"
+            className="w-full min-h-11 lg:min-h-8 pl-8 pr-3 rounded-md bg-[#080A0E] border border-[#232A38] text-base lg:text-xs text-[#F3F5F8] placeholder:text-[#5E687A] focus:outline-none focus:border-[#313B4F]"
           />
         </div>
       </div>
 
       {/* Sessions Table */}
       <div className="machined-surface rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left min-w-[980px]">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="record-table w-full border-collapse text-left min-w-[980px]">
             <thead>
               <tr className="border-b border-[#232A38] bg-[#0B0D11]/60 text-[11px] font-medium uppercase tracking-wider text-[#8B95A7]">
                 <th className="py-2.5 px-3.5">Session / Started</th>
@@ -238,39 +239,42 @@ export function SessionsLedgerView() {
                       onClick={() => setSelectedSessionId(s.sessionId)}
                       className="cursor-pointer hover:bg-[#191F2B] transition-colors duration-100"
                     >
-                      <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="tabular-mono text-[#F3F5F8] font-medium">
-                            {s.sessionId.slice(0, 8)}
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-[#5E687A]" strokeWidth={1.5} />
-                        </div>
+                      <RecordCell label="Session" primary className="py-2.5 px-3.5 whitespace-nowrap">
+                        <button type="button" aria-label={`View session ${s.sessionId.slice(0, 8)}`}
+                          className="flex min-h-11 items-center gap-1.5 text-left tabular-mono font-medium xl:min-h-0"
+                          onClick={event => {
+                            event.stopPropagation();
+                            setSelectedSessionId(s.sessionId);
+                          }}>
+                          {s.sessionId.slice(0, 8)}
+                          <ChevronRight className="size-3.5 shrink-0 text-[#8B95A7]" />
+                        </button>
                         <div className="tabular-mono text-[11px] text-[#8B95A7]">
                           {formatIstDateTime(s.startedAt)}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Vehicle" className="py-2.5 px-3 whitespace-nowrap">
                         <div className="tabular-mono font-semibold text-[#F3F5F8]">
                           {s.vehicle.registration}
                         </div>
                         <div className="text-[11px] text-[#8B95A7]">
                           {s.vehicle.driverName ?? 'Unassigned'}
                         </div>
-                      </td>
+                      </RecordCell>
                       {role === 'CPO_ADMIN' && (
-                        <td className="py-2.5 px-3 text-[#8B95A7] whitespace-nowrap">
+                        <RecordCell label="Fleet" className="py-2.5 px-3 text-[#8B95A7] whitespace-nowrap">
                           {FLEET_DIRECTORY[s.vehicle.fleetId]?.name ?? 'Fleet'}
-                        </td>
+                        </RecordCell>
                       )}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <RecordCell label="Depot & connector" className="py-2.5 px-3 whitespace-nowrap">
                         <div className="tabular-mono text-[#F3F5F8]">
                           {ch?.chargePointId ?? s.chargerId.slice(0, 8)} · #{s.connectorNo}
                         </div>
                         <div className="text-[11px] text-[#8B95A7]">
                           {s.siteName} · {ch?.chargerType ?? '—'}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Status" className="py-2.5 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <StatusBadge tone={tone} label={label} />
                           {s.status === 'ORPHANED' && role === 'CPO_ADMIN' && (
@@ -286,24 +290,24 @@ export function SessionsLedgerView() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Duration" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {formatDuration(s.durationSeconds)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="SoC" className="py-2.5 px-3 text-right tabular-mono whitespace-nowrap">
                         <span className="text-[#8B95A7]">{s.startSocPct ?? '—'}%</span>
                         <span className="text-[#5E687A] mx-1">→</span>
                         <span className="text-emerald-400 font-medium">{s.socPct ?? '—'}%</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono font-medium text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Delivered" className="py-2.5 px-3 text-right tabular-mono font-medium text-[#F3F5F8] whitespace-nowrap">
                         {formatKwh(s.energyKwh, 2)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Average power" className="py-2.5 px-3 text-right tabular-mono text-[#8B95A7] whitespace-nowrap">
                         {formatKw(s.powerKw ?? s.averageKw, 1)}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
+                      </RecordCell>
+                      <RecordCell label="Cost" className="py-2.5 px-3.5 text-right tabular-mono font-semibold text-[#F3F5F8] whitespace-nowrap">
                         {formatInr(s.runningCostInr)}
-                      </td>
+                      </RecordCell>
                     </tr>
                   );
                 })
