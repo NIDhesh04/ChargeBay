@@ -70,6 +70,7 @@ public class SecurityConfig {
         var converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
         return http.csrf(c -> c.disable())
+                .cors(org.springframework.security.config.Customizer.withDefaults())
                 .headers(h -> h.cacheControl(c -> c.disable()))
                 .addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter() {
                     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,
@@ -81,7 +82,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.GET, "/ocpp/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/v1/stream").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/stream", "/api/v1/health").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                     .requestMatchers("/api/v1/portal", "/api/v1/fleets", "/api/v1/fleets/**", "/api/v1/sites/*/load").hasAnyRole("CPO_ADMIN","FLEET_MANAGER")
                     .requestMatchers("/api/v1/driver/**").hasRole("DRIVER")
