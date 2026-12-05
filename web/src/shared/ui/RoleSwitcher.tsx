@@ -4,13 +4,18 @@ import { useConsole } from '../state/ConsoleContext';
 
 const icons = { CPO_ADMIN: Shield, FLEET_MANAGER: Truck, DRIVER: Car };
 
-export function RoleSwitcher({ compact = false }: { compact?: boolean }) {
+type Layout = 'inline' | 'stacked' | 'icons';
+
+export function RoleSwitcher({ layout = 'inline' }: { layout?: Layout }) {
   const { auth, showLanding, setRole } = useConsole();
   if (!DEMO) return null;
 
+  const iconOnly = layout === 'icons';
+  const stacked = layout === 'stacked';
+
   return (
     <div role="group" aria-label="Switch demo role"
-      className={`grid gap-1 rounded-lg border border-slate-700 bg-[#080a0e] p-1 text-slate-200 shadow-lg ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
+      className={`grid gap-1 rounded-lg border border-slate-700 bg-[#080a0e] p-1 text-slate-200 shadow-lg ${iconOnly ? 'grid-cols-1' : 'grid-cols-3'}`}>
       {DEMO_ROLES.map(role => {
         const Icon = icons[role];
         const label = DEMO_ACCOUNTS[role].label;
@@ -18,9 +23,9 @@ export function RoleSwitcher({ compact = false }: { compact?: boolean }) {
         return (
           <button key={role} type="button" title={label} aria-label={label} aria-pressed={active}
             onClick={() => setRole(role)}
-            className={`flex min-h-11 items-center justify-center gap-1 rounded px-2 text-xs font-medium leading-tight focus-visible:outline focus-visible:outline-emerald-400 ${active ? 'bg-slate-700 text-white' : 'hover:bg-slate-800'}`}>
+            className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded text-center text-xs font-medium focus-visible:outline focus-visible:outline-emerald-400 ${stacked ? 'flex-col px-0.5 py-1.5' : 'px-2'} ${active ? 'bg-slate-700 text-white' : 'hover:bg-slate-800'}`}>
             <Icon className="size-4 shrink-0" aria-hidden="true" />
-            {!compact && <span>{label}</span>}
+            {!iconOnly && <span className={stacked ? 'flex min-h-7 items-center leading-[14px]' : 'leading-tight'}>{label}</span>}
           </button>
         );
       })}

@@ -270,7 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          {DEMO ? <RoleSwitcher compact={collapsed} /> : (
+          {DEMO ? <RoleSwitcher layout={collapsed ? 'icons' : 'stacked'} /> : (
             <span title={auth.displayName} className="text-xs">
               {collapsed ? auth.displayName[0] : auth.displayName + ' · ' + role}
             </span>
