@@ -58,6 +58,7 @@ export function FleetMatrixView() {
     allChargers,
     load,
     isTransitioning,
+    dashboardData,
     setSelectedSessionId,
   } = useConsole();
 
@@ -221,7 +222,7 @@ export function FleetMatrixView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#232A38] text-xs">
-              {isTransitioning ? (
+              {(isTransitioning || dashboardData.fleet === 'loading') ? (
                 [0, 1, 2, 3, 4].map((idx) => (
                   <tr key={idx}>
                     <td colSpan={role === 'CPO_ADMIN' ? 10 : 9} className="px-3.5 py-3">
@@ -235,7 +236,7 @@ export function FleetMatrixView() {
                     colSpan={role === 'CPO_ADMIN' ? 10 : 9}
                     className="py-12 text-center text-xs text-[#8B95A7]"
                   >
-                    No vehicles match &ldquo;{search}&rdquo;. Clear the search filter to view all assigned EVs.
+                    {dashboardData.fleet === 'error' ? 'Vehicle data unavailable.' : <>No vehicles match &ldquo;{search}&rdquo;. Clear the search filter to view all assigned EVs.</>}
                   </td>
                 </tr>
               ) : (

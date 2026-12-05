@@ -26,7 +26,7 @@ import { useConsole } from '../../shared/state/ConsoleContext';
 import { Button, SkeletonBlock, StatusBadge, type SemanticTone } from '../../shared/ui/Primitives';
 
 export function BillingView() {
-  const { auth, role, portal, invoices, isTransitioning } = useConsole();
+  const { auth, role, portal, invoices, isTransitioning, dashboardData } = useConsole();
   const [now, setNow] = useState(() => new Date());
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
 
@@ -248,7 +248,7 @@ export function BillingView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#232A38] text-xs">
-              {isTransitioning ? (
+              {(isTransitioning || dashboardData.billing === 'loading') ? (
                 [0, 1, 2].map((i) => (
                   <tr key={i}>
                     <td colSpan={role === 'CPO_ADMIN' ? 9 : 8} className="px-3.5 py-3">
@@ -262,7 +262,7 @@ export function BillingView() {
                     colSpan={role === 'CPO_ADMIN' ? 9 : 8}
                     className="py-12 text-center text-xs text-[#8B95A7]"
                   >
-                    No finalized billing cycle statements found for this scope.
+                    {dashboardData.billing === 'error' ? 'Billing statements unavailable.' : 'No finalized billing cycle statements found for this scope.'}
                   </td>
                 </tr>
               ) : (

@@ -49,7 +49,15 @@ const driverPreview: AuthContext = {
   displayName: 'Asha Singh',
 };
 
+type DataStatus = 'loading' | 'error' | 'ready';
+function dataStatus(...queries: { isPending: boolean; isError: boolean }[]): DataStatus {
+  if (queries.some(query => query.isError)) return 'error';
+  return queries.some(query => query.isPending) ? 'loading' : 'ready';
+}
+
 interface ConsoleContextValue {
+  dashboardData: Record<NavRoute, DataStatus>;
+  opsData: { bays: DataStatus; load: DataStatus; sessions: DataStatus };
   showLanding: boolean;
   loginPending: boolean;
   loginError: string;
@@ -137,7 +145,8 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const livePortal=useQuery({queryKey:key('portal'),enabled:enabled&&!USE_MOCKS,
     queryFn:apiClient.getPortal,refetchInterval:15000}).data;
   const portal=USE_MOCKS ? mockPolicy : livePortal;
-  const directory=useQuery({queryKey:key('fleets'),enabled,refetchInterval:60000,queryFn:()=>apiClient.getFleets(auth)}).data;
+  const directoryQuery=useQuery({queryKey:key('fleets'),enabled,refetchInterval:60000,queryFn:()=>apiClient.getFleets(auth)});
+  const directory = directoryQuery.data;
   const fleets=directory ?? [];
   useEffect(()=>{
     if(directory) for(const name of ['matrix','invoices'])
@@ -145,17 +154,22 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   },[directory,auth.userId,cache]);
   const fleetNames=Object.fromEntries(fleets.map(f=>[f.fleetId,f]));
   const sites=useQuery({queryKey:key('sites'),enabled,queryFn:()=>allPages(apiClient.getSites)}).data ?? [];
-  const allChargers=useQuery({queryKey:key('chargers'),enabled,queryFn:()=>allPages(apiClient.getChargers)}).data ?? [];
+  const chargersQuery=useQuery({queryKey:key('chargers'),enabled,queryFn:()=>allPages(apiClient.getChargers)});
+  const allChargers = chargersQuery.data ?? [];
   const chargers=allChargers.filter(c=>c.siteId===activeSiteId);
-  const load=useQuery({queryKey:[...key('load'),activeSiteId],enabled:enabled && !!activeSiteId,
-    queryFn:()=>apiClient.getSiteLoad(activeSiteId)}).data ?? null;
-  const sessions=useQuery({queryKey:key('sessions'),enabled,
-    queryFn:()=>allPages(q=>apiClient.getSessions(auth,q))}).data ?? [];
-  const matrixRows=useQuery({queryKey:key('matrix'),enabled:enabled && !!directory,queryFn:async ()=>
-    (await Promise.all(fleets.map(id=>allPages(q=>apiClient.getFleetMatrix(auth,id.fleetId,q))))).flat()}).data ?? [];
+  const loadQuery=useQuery({queryKey:[...key('load'),activeSiteId],enabled:enabled && !!activeSiteId,
+    queryFn:()=>apiClient.getSiteLoad(activeSiteId)});
+  const load = loadQuery.data ?? null;
+  const sessionsQuery=useQuery({queryKey:key('sessions'),enabled,
+    queryFn:()=>allPages(q=>apiClient.getSessions(auth,q))});
+  const sessions = sessionsQuery.data ?? [];
+  const matrixQuery=useQuery({queryKey:key('matrix'),enabled:enabled && !!directory,queryFn:async ()=>
+    (await Promise.all(fleets.map(id=>allPages(q=>apiClient.getFleetMatrix(auth,id.fleetId,q))))).flat()});
+  const matrixRows = matrixQuery.data ?? [];
   const vehicles=matrixRows.map(row=>row.vehicle);
-  const invoices=useQuery({queryKey:key('invoices'),enabled:enabled && !!directory,queryFn:async ()=>
-    (await Promise.all(fleets.map(id=>apiClient.getInvoiceBreakdowns(auth,id)))).flat()}).data ?? [];
+  const invoicesQuery=useQuery({queryKey:key('invoices'),enabled:enabled && !!directory,queryFn:async ()=>
+    (await Promise.all(fleets.map(id=>apiClient.getInvoiceBreakdowns(auth,id)))).flat()});
+  const invoices = invoicesQuery.data ?? [];
   const cachedAlerts=useQuery<OpsAlert[]>({queryKey:key('alerts'),queryFn:skipToken}).data ?? [];
   const received=cachedAlerts.filter(a=>a.siteId===activeSiteId);
   const alerts:OpsAlert[]=[];
@@ -382,7 +396,20 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     [sites, activeSiteId],
   );
 
+  const dashboardData: ConsoleContextValue['dashboardData'] = {
+    ops: dataStatus(chargersQuery, sessionsQuery, ...(activeSiteId ? [loadQuery] : [])),
+    fleet: dataStatus(directoryQuery, matrixQuery),
+    sessions: dataStatus(sessionsQuery),
+    billing: dataStatus(directoryQuery, invoicesQuery),
+  };
+
   const value: ConsoleContextValue = {
+    dashboardData,
+    opsData: {
+      bays: dataStatus(chargersQuery),
+      load: activeSiteId ? dataStatus(loadQuery) : 'ready',
+      sessions: dataStatus(sessionsQuery),
+    },
     showLanding, portal, fleetNames, pauses,
     loginPending, loginError, cancelLogin, previewConnection, connectLiveDemo,
     enterConsole,

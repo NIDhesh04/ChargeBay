@@ -150,6 +150,7 @@ export default function DriverView() {
         </header>
         <DemoConnectionBanner />
         {notice && <p role="alert" className="rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-200">{notice}</p>}
+        {active.isPending && <p role="status" className="text-sm text-sky-200">Checking your charging session…</p>}
         {active.isError && <p role="alert" className="text-sm text-rose-300">Could not refresh the current session.</p>}
         {session ? (
           <section className={panel}>

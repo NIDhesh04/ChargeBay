@@ -31,6 +31,7 @@ export function OpsDashboardView() {
     alerts,
     activeSiteId,
     isTransitioning,
+    opsData,
     setReconcileSessionId,
     openOcppForCharger,
     alertsAnchorRef,
@@ -73,35 +74,6 @@ export function OpsDashboardView() {
 
   const chargerMap = useMemo(() => new Map(chargers.map((c) => [c.chargerId, c])), [chargers]);
 
-  if (isTransitioning || !load) {
-    return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="machined-surface rounded-lg p-3.5 space-y-2">
-              <SkeletonBlock className="h-3 w-28" />
-              <SkeletonBlock className="h-7 w-36" />
-              <SkeletonBlock className="h-3 w-24" />
-            </div>
-          ))}
-        </div>
-        <div className="machined-surface rounded-lg p-4 space-y-3">
-          <SkeletonBlock className="h-4 w-64" />
-          <SkeletonBlock className="h-5 w-full" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="machined-surface rounded-lg p-4 h-48 space-y-3">
-              <SkeletonBlock className="h-4 w-32" />
-              <SkeletonBlock className="h-8 w-40" />
-              <SkeletonBlock className="h-2 w-full" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {/* KPI Telemetry Strip (4 Compact Cards) */}
@@ -116,9 +88,9 @@ export function OpsDashboardView() {
           </div>
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
-              {currentKwNum.toFixed(1)}{' '}
+              {load ? currentKwNum.toFixed(1) : '—'}{' '}
               <span className="text-xs font-normal text-[#8B95A7]">
-                / {sanctionedKwNum.toFixed(0)} kW
+                / {load ? sanctionedKwNum.toFixed(0) : '—'} kW
               </span>
             </span>
             <span
@@ -128,7 +100,7 @@ export function OpsDashboardView() {
                   : 'tabular-mono text-xs font-medium text-emerald-400'
               }
             >
-              {utilPct.toFixed(1)}%
+              {load ? `${utilPct.toFixed(1)}%` : '—'}
             </span>
           </div>
         </div>
@@ -143,11 +115,11 @@ export function OpsDashboardView() {
           </div>
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
-              {load.uptimePct !== null ? `${load.uptimePct.toFixed(1)}%` : '—'}
+              {load && load.uptimePct !== null ? `${load.uptimePct.toFixed(1)}%` : '—'}
             </span>
             <span className="tabular-mono text-xs text-[#8B95A7]">
               <span className={onlineChargers === chargers.length ? 'text-emerald-400' : 'text-red-400'}>
-                {onlineChargers}/{chargers.length}
+                {opsData.bays === 'ready' ? `${onlineChargers}/${chargers.length}` : '—'}
               </span>{' '}
               online
             </span>
@@ -164,7 +136,7 @@ export function OpsDashboardView() {
           </div>
           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="tabular-mono text-xl font-semibold text-[#F3F5F8]">
-              {activeChargingCount}{' '}
+              {opsData.sessions === 'ready' ? activeChargingCount : '—'}{' '}
               <span className="text-xs font-normal text-[#8B95A7]">active</span>
             </span>
             <span
@@ -174,7 +146,7 @@ export function OpsDashboardView() {
                   : 'tabular-mono text-xs text-[#8B95A7]'
               }
             >
-              {pausedCount} paused
+              {load ? pausedCount : '—'} paused
             </span>
           </div>
         </div>
@@ -199,7 +171,13 @@ export function OpsDashboardView() {
       </section>
 
       {/* Depot Grid Load Panel */}
-      <GridLoadPanel load={load} chargers={chargers} />
+      {load ? <GridLoadPanel load={load} chargers={chargers} /> : (
+        <section className="machined-surface space-y-3 rounded-lg p-4">
+          <h2 className="text-sm font-semibold">Depot Grid Load &amp; Transformer Curtailment</h2>
+          {opsData.load === 'loading' ? <SkeletonBlock className="h-5 w-full" /> :
+            <p className="text-xs text-slate-400">{opsData.load === 'error' ? 'Grid load unavailable' : 'Select a depot to view grid load'}</p>}
+        </section>
+      )}
 
       {/* Charger & Connector Bay Grid */}
       <section className="space-y-2.5">
@@ -210,7 +188,7 @@ export function OpsDashboardView() {
               Charger &amp; Connector Bays
             </h2>
             <span className="tabular-mono text-xs text-[#5E687A]">
-              · {bays.length} bays provisioned
+              · {opsData.bays === 'ready' ? `${bays.length} bays provisioned` : (opsData.bays === 'loading' ? 'Loading bays…' : 'Bay data unavailable')}
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-3 text-[11px] text-[#8B95A7]">
@@ -221,7 +199,12 @@ export function OpsDashboardView() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
-          {bays.map(({charger,connector,id}) => (
+          {(isTransitioning || opsData.bays === 'loading') ? [0, 1, 2].map(index => (
+            <div key={index} aria-hidden="true" className="machined-surface space-y-3 rounded-lg p-4">
+              <SkeletonBlock className="h-4 w-32 max-w-full" />
+              <SkeletonBlock className="h-16 w-full" />
+            </div>
+          )) : bays.map(({charger,connector,id}) => (
             <ChargerBayCard
               key={id}
               charger={charger}
@@ -252,7 +235,7 @@ export function OpsDashboardView() {
             label={
               alerts.length > 0 || orphanedSessions.length > 0
                 ? `${alerts.length} Active`
-                : '0 Incidents'
+                : opsData.bays !== 'ready' || opsData.sessions !== 'ready' ? '—' : '0 Incidents'
             }
           />
         </div>
@@ -260,7 +243,10 @@ export function OpsDashboardView() {
         {alerts.length === 0 && orphanedSessions.length === 0 ? (
           <div className="px-4 py-6 flex items-center justify-center gap-2.5 text-xs text-[#8B95A7]">
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
-            <span className="tabular-mono">No outstanding incidents</span>
+            <span className="tabular-mono">
+              {opsData.bays === 'error' || opsData.sessions === 'error' ? 'Incident data unavailable' :
+                opsData.bays === 'loading' || opsData.sessions === 'loading' ? 'Loading incident data…' : 'No outstanding incidents'}
+            </span>
           </div>
         ) : (
           <div className="divide-y divide-[#232A38]">

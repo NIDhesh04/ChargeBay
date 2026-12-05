@@ -23,6 +23,7 @@ export function SessionsLedgerView() {
     allChargers,
     load,
     isTransitioning,
+    dashboardData,
     setSelectedSessionId,
     setReconcileSessionId,
   } = useConsole();
@@ -192,7 +193,7 @@ export function SessionsLedgerView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#232A38] text-xs">
-              {isTransitioning ? (
+              {(isTransitioning || dashboardData.sessions === 'loading') ? (
                 [0, 1, 2, 3, 4].map((idx) => (
                   <tr key={idx}>
                     <td colSpan={role === 'CPO_ADMIN' ? 10 : 9} className="px-3.5 py-3">
@@ -206,7 +207,7 @@ export function SessionsLedgerView() {
                     colSpan={role === 'CPO_ADMIN' ? 10 : 9}
                     className="py-12 text-center text-xs text-[#8B95A7]"
                   >
-                    No sessions match the active filters.
+                    {dashboardData.sessions === 'error' ? 'Session data unavailable.' : 'No sessions match the active filters.'}
                   </td>
                 </tr>
               ) : (
