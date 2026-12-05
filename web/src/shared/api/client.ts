@@ -38,7 +38,7 @@ export const DEMO = import.meta.env.VITE_DEMO === 'true' || import.meta.env.VITE
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCK === 'true';
 export const MANESAR_SITE_ID = USE_MOCKS ? mockManesar : '10000000-0000-4000-8000-000000000020';
-const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const API_BASE = base.endsWith('/api/v1') ? base : base + '/api/v1';
 
 export const PERSONAS: Record<Exclude<Role, 'DRIVER'>, AuthContext> = {
