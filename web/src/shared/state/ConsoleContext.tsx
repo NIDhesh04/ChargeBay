@@ -25,6 +25,13 @@ import type {
 } from '../api/contracts';
 
 export type NavRoute = 'ops' | 'fleet' | 'sessions' | 'billing';
+const routes: Record<NavRoute, string> = {ops: '/ops', fleet: '/fleet', sessions: '/sessions', billing: '/billing'};
+function requestedRoute(): NavRoute | undefined {
+  return (Object.keys(routes) as NavRoute[]).find(route => routes[route] === window.location.pathname);
+}
+function portalRoute(role: PortalRole, route: NavRoute = 'ops'): NavRoute {
+  return role === 'FLEET_MANAGER' && route === 'ops' ? 'fleet' : route;
+}
 export type PortalRole = 'CPO_ADMIN' | 'FLEET_MANAGER';
 
 interface EnterConsoleOptions {
@@ -105,7 +112,8 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const [login,setLogin]=useState<LoginResponse>();
   const auth = login ?? PERSONAS[role];
   const cache = useQueryClient();
-  const enabled = !showLanding;
+  const signedIn = !showLanding;
+  const enabled = signedIn && login?.role !== 'DRIVER';
   const key=(name:string)=>[auth.userId,name];
   const [demoSession,setDemoSession]=useState(false);
   const livePortal=useQuery({queryKey:key('portal'),enabled:enabled&&!USE_MOCKS,
@@ -160,7 +168,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       });
       return true;
     }});
-  const sseStatus=useDepotStream(auth,enabled);
+  const sseStatus=useDepotStream(auth,signedIn);
   const refreshAll=useCallback(()=>cache.invalidateQueries({queryKey:[auth.userId]}),[cache,auth]);
 
   const triggerTransition = useCallback(() => {
@@ -170,14 +178,27 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveRoute = useCallback(
     (route: NavRoute) => {
-      if (role === 'FLEET_MANAGER' && route === 'ops') {
-        setActiveRouteState('fleet');
-        return;
-      }
-      setActiveRouteState(route);
+      const next = portalRoute(role, route);
+      if (window.location.pathname !== routes[next]) window.history.pushState(null, '', routes[next]);
+      setActiveRouteState(next);
     },
     [role],
   );
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const sync = () => {
+      if (login?.role === 'DRIVER') {
+        window.history.replaceState(null, '', '/driver');
+        return;
+      }
+      const route = portalRoute(role, requestedRoute());
+      if (window.location.pathname !== routes[route]) window.history.replaceState(null, '', routes[route]);
+      setActiveRouteState(route);
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [login, role, signedIn]);
 
   const setActiveSiteId = useCallback(
     (siteId: UUID) => {
@@ -199,8 +220,9 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     cache.clear();
     setLogin(undefined);
     setShowLanding(true);
+    window.history.replaceState(null, '', '/');
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [cache]);
 
   useEffect(()=>{
     if(!login) return;
@@ -220,7 +242,16 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       } : {email:'',password:''}));
       if(seq!==attempt.current) return;
       const next=result?.role ?? requested;
-      if(next==='DRIVER') throw new Error('Use a portal account to sign in.');
+      if (result?.role === 'DRIVER') {
+        activate(result);
+        cache.clear();
+        window.history.replaceState(null, '', '/driver');
+        setLogin(result);
+        setShowLanding(false);
+        window.scrollTo({top: 0});
+        return;
+      }
+      if (next === 'DRIVER') return;
       // Keep the current dashboard and credentials until the new scope is ready.
       const available=await allPages(q=>apiClient.getSites(q,result?.accessToken));
       if(seq!==attempt.current) return;
@@ -235,8 +266,9 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       setLogin(result);
       setRoleState(next);
       setActiveSiteIdState(available.find(s=>s.siteId===(options?.siteId ?? activeSiteId))?.siteId ?? available[0]?.siteId ?? '');
-      const route=options?.route ?? 'ops';
-      setActiveRouteState(next==='FLEET_MANAGER' && route==='ops'?'fleet':route);
+      const route=portalRoute(next, options?.route ?? requestedRoute());
+      window.history.replaceState(null, '', routes[route]);
+      setActiveRouteState(route);
       setShowLanding(false);
     } catch(error) {
       if(error instanceof Error && error.name!=='AbortError') toast.error(error.message);
@@ -260,14 +292,14 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const scrollToAlerts = useCallback(() => {
     if (role !== 'CPO_ADMIN') return;
     if (activeRoute !== 'ops') {
-      setActiveRouteState('ops');
+      setActiveRoute('ops');
       setTimeout(() => {
         alertsAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     } else {
       alertsAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [activeRoute, role]);
+  }, [activeRoute, role, setActiveRoute]);
 
   const activeSite = useMemo(
     () => sites.find((s) => s.siteId === activeSiteId),
