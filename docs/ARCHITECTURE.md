@@ -219,15 +219,17 @@ TanStack Query owns snapshots, pagination and mutations. One `useDepotStream` co
 
 ### Driver companion
 
-Use React Native, Expo Router, TypeScript and TanStack Query with the same REST contracts. The driver signs in, selects an available connector, requests a start, monitors SoC, power, energy and cost, then stops and reviews the receipt.
+A DRIVER login opens the mobile-first `/driver` route in the Vite SPA. The driver selects an assigned vehicle and available connector, requests a start, monitors SoC, power, energy and cost, then confirms the stop and reviews the receipt.
 
-Use SSE where supported and fall back to polling every 3 seconds during interruptions. Store tokens in Expo SecureStore on iOS and Android. The Expo Web preview uses memory or session storage.
+The web client keeps JWTs in memory and falls back to polling every 3 seconds during SSE interruptions. The session identifier used to recover a pending receipt is scoped to the signed-in driver.
 
 ## Deployment and verification
 
 **Local target.** `docker compose up --build` starts PostgreSQL 16 with a persistent volume and health check, `chargebay-backend` (Java 21, `com.chargebay`) with Flyway, and `chargebay-web` with Nginx serving the Vite build. Proxy `/api` and `/ocpp` to the backend with SSE streaming and WebSocket upgrades enabled.
 
-**Cloud target.** Use Neon PostgreSQL with TLS and pooling, Railway or Render for the backend, and Vercel for the portal and Expo Web preview. Set `VITE_API_BASE_URL` to the backend URL. Use HTTPS/WSS and WebSocket pings every 25 seconds. The in-memory connection registry and pending commands assume one backend instance until cross-instance routing is defined.
+**Cloud target.** Use Neon PostgreSQL 16 with TLS, a single Render Docker Web Service and a Vercel Vite project rooted at `web/`. On Render set the pooled JDBC URL in `SPRING_DATASOURCE_URL`, the direct JDBC URL in `SPRING_FLYWAY_URL`, and the database credentials in `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Flyway uses the application DataSource when the direct URL is unset. Use `sslmode=require` in both Neon URLs. Set a base64-encoded random secret of at least 32 bytes in `JWT_SECRET`, configure `CORS_ALLOWED_ORIGINS` with the Vercel HTTPS origin, and point the health check at `/api/v1/health`. Render supplies `PORT`. On Vercel set `VITE_API_BASE_URL` to the Render HTTPS origin.
+
+The demo profile provisions known credentials and is intended for isolated demos. Disable it for real data and provision users separately. Set `VITE_DEMO_MODE=true` only when the seeded driver login is intended to be public. Authenticate chargers at the ingress before exposing a real depot gateway. Use HTTPS/WSS. The in-memory connection registry and pending commands assume one backend instance until cross-instance routing is defined.
 
 Both simulators exercise the gateway with real OCPP frames. The built-in Java clients use loopback WebSockets. The external Python simulator uses `asyncio` and `websockets` and compares its energy totals with PostgreSQL after the run.
 
@@ -237,6 +239,6 @@ Both simulators exercise the gateway with real OCPP frames. The built-in Java cl
 | Virtual Depot | Interrupt heartbeats, inject a fault and saturate a depot to exercise recovery, alerts and throttling. |
 | Python soak test | Run 50 concurrent AC/DC chargers with disconnects, duplicate stops and faults. Require zero billed-energy drift and no leaked connections. |
 | Independent OCPP client | Exercise the gateway with MicroOcpp or `ocpp-virtual-charger`. |
-| GitHub Actions | Run `mvn verify`, `tsc --noEmit`, the Vite build and an Expo export on each push. |
+| GitHub Actions | Run Maven verification and the Vite type check and build in parallel on pushes and pull requests targeting main. |
 
 Queue acceptance tests must cover mixed AC/DC, missing and equal SoC, start and pause timestamp ties, exact budget equality, 59 versus 60 seconds, and one watt below versus exactly 115% headroom. Verify failed commands, ACTIVE status, zero idle fees and badge removal on resume.
