@@ -8,8 +8,10 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,34 +25,41 @@ public class VirtualDepot {
     private final org.springframework.context.ApplicationContext context;
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final ScheduledExecutorService work=Executors.newSingleThreadScheduledExecutor();
-    private final List<Bay> bays=List.of(new Bay("GGM-DC-01","NCR-1042",60),
+    private final List<Bay> gurugram=List.of(new Bay("GGM-DC-01","NCR-1042",60),
             new Bay("GGM-DC-02","NCR-1043",60),new Bay("GGM-AC-01","NCR-1044",22),
             new Bay("GGM-AC-02","NCR-1046",22),new Bay("GGM-AC-03","NCR-1047",22));
+    private final List<Bay> bays=java.util.stream.Stream.concat(gurugram.stream(),
+            java.util.stream.Stream.of(new Bay("MNS-DC-01","NCR-1048",60),
+                    new Bay("MNS-AC-01","NCR-1049",22))).toList();
     private boolean peak;
+    private record RestartSession(int transactionId, int meterWh, Integer limitWatts, Instant stopAt) {}
 
-    // Resume recently connected demo clients after a local restart. All changes still go through OCPP.
-    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
-    void resumeDemoLinks() {
-        if (!(context instanceof ServletWebServerApplicationContext server) || server.getWebServer()==null) return;
+    @EventListener
+    void startDemoLinks(ApplicationReadyEvent event) {
+        if (event.getApplicationContext()!=context ||
+                !(context instanceof ServletWebServerApplicationContext server) || server.getWebServer()==null) return;
         var db=context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
         work.execute(() -> bays.forEach(b -> safely(() -> {
             if (b.link!=null) return;
-            var rows=db.queryForList("""
-                    select s.ocpp_transaction_id,s.meter_start_wh+s.kwh_delivered*1000 as wh,s.applied_watts
+            var rows=db.query("""
+                    select s.ocpp_transaction_id, m.meter_wh, s.applied_watts,
+                        case when c.last_heartbeat_at>now()-interval '90 seconds'
+                             then null else m.recorded_at end as stop_at
                     from charging_sessions s join chargers c on c.id=s.charger_id
-                    where c.charge_point_id=? and s.status='ACTIVE' and c.status='CHARGING'
-                    and c.last_heartbeat_at>now()-interval '90 seconds'
+                    join lateral (
+                        select meter_wh, recorded_at from meter_readings where session_id=s.id
+                        order by recorded_at desc, ingestion_order desc limit 1
+                    ) m on true
+                    where c.charge_point_id=? and s.status='ACTIVE'
                     and (select frame->3->>'chargePointModel' from ocpp_message_logs
                          where charger_id=c.id and direction='INBOUND' and action='BootNotification'
                          order by created_at desc limit 1)='Virtual Depot'
-                    """,b.point);
-            if (rows.size()!=1) return;
-            var row=rows.getFirst();
-            b.tx=((Number)row.get("ocpp_transaction_id")).intValue();
-            b.wh=((Number)row.get("wh")).intValue();
-            if (row.get("applied_watts") instanceof Number cap) b.limit=cap.intValue();
-            b.sampled=Instant.now();
-            b.connect();
+                    """,(rs, row) -> {
+                        var stopAt=rs.getObject("stop_at",OffsetDateTime.class);
+                        return new RestartSession(rs.getInt("ocpp_transaction_id"),rs.getInt("meter_wh"),
+                                rs.getObject("applied_watts",Integer.class),stopAt==null?null:stopAt.toInstant());
+                    },b.point);
+            b.connect(rows.size()==1?rows.getFirst():null);
         })));
     }
 
@@ -84,7 +93,7 @@ public class VirtualDepot {
                 }
                 case PEAK_LOAD -> {
                     peak=true;
-                    for (var b : bays) safely(() -> {
+                    for (var b : gurugram) safely(() -> {
                         b.restore();
                         b.start(b.tag);
                         b.tick();
@@ -127,7 +136,9 @@ public class VirtualDepot {
             this.limit=maxKw*1000;
         }
 
-        void connect() {
+        void connect() { connect(null); }
+
+        void connect(RestartSession session) {
             if (link!=null && !link.socket.isOutputClosed() && !link.socket.isInputClosed()) return;
             var next=new Link(this);
             var server=(ServletWebServerApplicationContext)context;
@@ -137,6 +148,14 @@ public class VirtualDepot {
             link=next;
             try {
                 call("BootNotification",Map.of("chargePointVendor","ChargeBay","chargePointModel","Virtual Depot"));
+                if (session!=null) {
+                    tx=session.transactionId();
+                    wh=session.meterWh();
+                    if (session.limitWatts()!=null) limit=session.limitWatts();
+                    sampled=Instant.now();
+                    // Close stale demo sessions at their last recorded boundary without adding energy.
+                    if (session.stopAt()!=null) finishTransaction(session.stopAt());
+                }
                 tick();
                 status(tx==0?"Available":limit==0?"SuspendedEVSE":"Charging","NoError");
             } catch (RuntimeException failure) {
@@ -170,10 +189,14 @@ public class VirtualDepot {
 
         void stop() {
             if (tx==0) return;
-            call("StopTransaction",Map.of("transactionId",tx,"meterStop",wh,"timestamp",Instant.now()));
+            finishTransaction(Instant.now());
+            status(fault?"Faulted":"Available",fault?"GroundFailure":"NoError");
+        }
+
+        void finishTransaction(Instant at) {
+            call("StopTransaction",Map.of("transactionId",tx,"meterStop",wh,"timestamp",at));
             tx=0;
             limit=maxKw*1000;
-            status(fault?"Faulted":"Available",fault?"GroundFailure":"NoError");
         }
 
         void status(String status,String code) {

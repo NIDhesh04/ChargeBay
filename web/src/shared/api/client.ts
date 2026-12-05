@@ -34,9 +34,16 @@ import { mockEngine, FLEET_DIRECTORY as mockFleets, MANESAR_SITE_ID as mockManes
 export { GURUGRAM_SITE_ID, FLEET_BLUSMART_ID, SITE_SANCTIONED_KW };
 export type { AuthContext };
 export type InvoiceBreakdown = Omit<MockStatement,'status'>;
-export const DEMO = import.meta.env.VITE_DEMO === 'true' || import.meta.env.VITE_USE_MOCK === 'true';
+export const DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
 
-export const USE_MOCKS = import.meta.env.VITE_USE_MOCK === 'true';
+export const USE_MOCKS = !DEMO && import.meta.env.VITE_USE_MOCK === 'true';
+
+export const DEMO_ACCOUNTS = {
+  CPO_ADMIN: { label: 'CPO Admin', email: 'admin@example.in' },
+  FLEET_MANAGER: { label: 'Fleet Manager', email: 'manager@example.in' },
+  DRIVER: { label: 'Driver', email: 'asha@example.in' },
+} satisfies Record<Role, { label: string; email: string }>;
+export const DEMO_ROLES = ['CPO_ADMIN', 'FLEET_MANAGER', 'DRIVER'] as const;
 export const MANESAR_SITE_ID = USE_MOCKS ? mockManesar : '10000000-0000-4000-8000-000000000020';
 const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const API_BASE = base.endsWith('/api/v1') ? base : base + '/api/v1';

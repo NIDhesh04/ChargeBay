@@ -1,4 +1,5 @@
-import { DEMO, USE_MOCKS } from '../../shared/api/client';
+import { DEMO, DEMO_ACCOUNTS, DEMO_ROLES } from '../../shared/api/client';
+import { RoleSwitcher } from '../../shared/ui/RoleSwitcher';
 import { useRef as useDialogRef } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -160,6 +161,7 @@ export function LandingPage() {
           </div>
         </div>
       </header>
+      {DEMO && <div className="fixed bottom-3 left-3 z-40"><RoleSwitcher /></div>}
       <dialog ref={signIn} onClose={()=>{pending.current=undefined}} className="m-auto w-[min(26rem,92vw)] max-h-[90dvh] overflow-y-auto rounded-xl border border-[#313B4F] bg-[#12161E] text-white p-6 sm:p-8 backdrop:bg-black/70">
         <form className="grid gap-4" onSubmit={event=>{
           event.preventDefault();
@@ -172,20 +174,12 @@ export function LandingPage() {
           <label>Email <input className="mt-1 block w-full border rounded p-2.5" type="email" name="email" autoComplete="username" required /></label>
           <label>Password <input className="mt-1 block w-full border rounded p-2.5" type="password" name="password" autoComplete="current-password" required /></label>
           <Button type="submit" variant="primary">Sign in</Button>
-          {!USE_MOCKS && import.meta.env.VITE_DEMO_MODE === 'true' && (
-            <Button type="button" onClick={event => {
-              const form = event.currentTarget.form;
-              const email = form?.elements.namedItem('email');
-              const password = form?.elements.namedItem('password');
-              if (email instanceof HTMLInputElement && password instanceof HTMLInputElement) {
-                email.value = 'asha@example.in';
-                password.value = 'example-only';
-                form?.requestSubmit();
-              }
-            }}>Demo · Driver</Button>
-          )}
-          {DEMO && (['CPO_ADMIN','FLEET_MANAGER'] as const).map(role=>
-            <Button key={role} type="button" onClick={()=>{signIn.current?.close();enterConsole({role});}}>Demo · {role}</Button>)}
+          {DEMO && DEMO_ROLES.map(role => (
+            <Button key={role} type="button" onClick={() => {
+              signIn.current?.close();
+              void login({ role, route: role === 'FLEET_MANAGER' ? 'fleet' : 'ops' });
+            }}>Demo · {DEMO_ACCOUNTS[role].label}</Button>
+          ))}
           <button type="button" onClick={()=>signIn.current?.close()}>Cancel</button>
         </form>
       </dialog>

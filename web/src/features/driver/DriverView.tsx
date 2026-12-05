@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BatteryCharging, LogOut, Zap } from 'lucide-react';
-import { allPages, apiClient, ApiError } from '../../shared/api/client';
+import { allPages, apiClient, ApiError, DEMO } from '../../shared/api/client';
 import type { Charger, Connector, SessionDetail, UUID } from '../../shared/api/contracts';
+import { RoleSwitcher } from '../../shared/ui/RoleSwitcher';
 import { useConsole } from '../../shared/state/ConsoleContext';
 
 const panel = 'rounded-xl border border-slate-800 bg-[#12161e] p-5';
@@ -134,7 +135,8 @@ export default function DriverView() {
     .map(connector => ({ charger, connector })));
 
   return (
-    <main className="min-h-dvh bg-[#0b0e13] px-4 py-6 text-slate-100">
+    <main className={`min-h-dvh bg-[#0b0e13] px-4 py-6 text-slate-100 ${DEMO ? 'pb-24' : ''}`}>
+      {DEMO && <div className="fixed bottom-3 left-3 z-40"><RoleSwitcher /></div>}
       <div className="mx-auto max-w-md space-y-4">
         <header className="flex items-center justify-between gap-2">
           <div>

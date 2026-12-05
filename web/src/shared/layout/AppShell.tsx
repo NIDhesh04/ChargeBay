@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   ListChecks,
   ReceiptIndianRupee,
-  Shield,
   Terminal,
   Truck,
 } from 'lucide-react';
@@ -21,7 +20,9 @@ import React, { useEffect, useState } from 'react';
 import { USE_MOCKS, SITE_SANCTIONED_KW } from '../api/client';
 import { cn } from '../lib/cn';
 import { formatIstTime, getTodForDate, parseDecimal } from '../lib/formatters';
-import { useConsole, type NavRoute, type PortalRole } from '../state/ConsoleContext';
+import { DEMO } from '../api/client';
+import { RoleSwitcher } from '../ui/RoleSwitcher';
+import { useConsole, type NavRoute } from '../state/ConsoleContext';
 import { Button, InfoTooltip } from '../ui/Primitives';
 
 interface NavItemConfig {
@@ -43,11 +44,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     returnToLanding,
     role,
     auth,
-    setRole,
     activeRoute,
     setActiveRoute,
     sites,
-    activeSiteId, load, demoSession, portal, fleetNames:FLEET_DIRECTORY,
+    activeSiteId, load, portal, fleetNames:FLEET_DIRECTORY,
     setActiveSiteId,
     activeSite,
     ocppFrames,
@@ -270,62 +270,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          {!demoSession ? <span title={auth.displayName} className="text-xs">{collapsed ? auth.displayName[0] : auth.displayName+' · '+role}</span> : collapsed ? (
-            <InfoTooltip content={`Role: ${role} (click to switch)`}>
-              <button
-                type="button"
-                onClick={() => setRole(role === 'CPO_ADMIN' ? 'FLEET_MANAGER' : 'CPO_ADMIN')}
-                className="w-full h-9 inline-flex items-center justify-center rounded-md bg-[#080A0E] border border-[#232A38] hover:border-[#313B4F] text-[#F3F5F8]"
-              >
-                {role === 'CPO_ADMIN' ? (
-                  <Shield className="h-4 w-4 text-emerald-400" strokeWidth={1.5} />
-                ) : (
-                  <Truck className="h-4 w-4 text-sky-400" strokeWidth={1.5} />
-                )}
-              </button>
-            </InfoTooltip>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-0.5">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-[#5E687A]">
-                  Demo accounts
-                </span>
-                <span className="text-[11px] text-[#8B95A7] truncate max-w-[96px]">
-                  {auth.displayName.split(' ')[0]}
-                </span>
-              </div>
-              <div
-                role="radiogroup"
-                aria-label="Switch RBAC role"
-                className="grid grid-cols-2 p-0.5 rounded-md bg-[#080A0E] border border-[#232A38]"
-              >
-                {(['CPO_ADMIN', 'FLEET_MANAGER'] as PortalRole[]).map((targetRole) => {
-                  const active = role === targetRole;
-                  return (
-                    <button
-                      key={targetRole}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setRole(targetRole)}
-                      className={cn(
-                        'relative h-7 rounded text-[11px] font-medium transition-colors z-10 whitespace-nowrap focus-visible:outline-none',
-                        active ? 'text-[#F3F5F8]' : 'text-[#5E687A] hover:text-[#8B95A7]',
-                      )}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="role-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 rounded bg-[#191F2B] border border-[#313B4F] -z-10"
-                        />
-                      )}
-                      {targetRole === 'CPO_ADMIN' ? 'CPO Admin' : 'Fleet Mgr'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {DEMO ? <RoleSwitcher compact={collapsed} /> : (
+            <span title={auth.displayName} className="text-xs">
+              {collapsed ? auth.displayName[0] : auth.displayName + ' · ' + role}
+            </span>
           )}
         </div>
       </motion.aside>

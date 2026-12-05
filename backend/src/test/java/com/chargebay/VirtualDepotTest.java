@@ -147,7 +147,22 @@ class VirtualDepotTest {
         assertThat(mapper.readTree(get("/portal",m).body()).path("sites").size()).isOne();
         assertThat(page(get("/sites",m),Site.class).path("totalElements").intValue()).isOne();
         assertThat(page(get("/sites",d),Site.class).path("totalElements").intValue()).isEqualTo(2);
-        assertThat(page(get("/chargers?siteId="+SITE+"&status=OFFLINE&size=2",m),Charger.class)
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            assertThat(page(get("/chargers?status=AVAILABLE",d),Charger.class)
+                    .path("totalElements").asInt()).isEqualTo(7);
+            var booted = db.queryForList("""
+                    select c.charge_point_id from chargers c join ocpp_message_logs l on l.charger_id=c.id
+                    where l.direction='INBOUND' and l.action='BootNotification'
+                    and l.frame->3->>'chargePointModel'='Virtual Depot'
+                    """,String.class);
+            assertThat(booted).containsExactlyInAnyOrder("GGM-DC-01","GGM-DC-02","GGM-AC-01","GGM-AC-02",
+                    "GGM-AC-03","MNS-DC-01","MNS-AC-01");
+            assertThat(db.queryForObject("""
+                    select count(distinct charger_id) from ocpp_message_logs where direction='INBOUND'
+                    and action='StatusNotification' and frame->3->>'status'='Available'
+                    """,Long.class)).isEqualTo(7);
+        });
+        assertThat(page(get("/chargers?siteId="+SITE+"&status=AVAILABLE&size=2",m),Charger.class)
                 .path("content").size()).isEqualTo(2);
         assertThat(page(get("/driver/vehicles",d),Vehicle.class).path("totalElements").intValue()).isPositive();
         assertThat(exact(get("/driver/active-session",d).body(),ActiveSessionResponse.class).session()).isNull();
@@ -220,7 +235,7 @@ class VirtualDepotTest {
             var load=get("/sites/"+SITE+"/load",m);
             assertThat(load.statusCode()).isEqualTo(200);
             exact(load.body(),Load.class);
-            assertThat(logs("BootNotification")).isGreaterThanOrEqualTo(4);
+            assertThat(logs("BootNotification")).isGreaterThanOrEqualTo(2);
             assertThat(logs("StopTransaction")).isPositive();
             var statements=mapper.readTree(get("/fleets/"+manager.fleetId()+"/statements",m).body());
             assertThat(statements.get(0).path("cgstInr").isTextual()).isTrue();

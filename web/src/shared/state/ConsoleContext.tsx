@@ -1,13 +1,14 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDepotStream } from '../api/useDepotStream';
 import { activate, allPages, USE_MOCKS, DEMO } from '../api/client';
-import type { LoginRequest, LoginResponse } from '../api/contracts';
+import type { LoginRequest, LoginResponse, Role } from '../api/contracts';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   apiClient,
   GURUGRAM_SITE_ID,
   PERSONAS,
+  DEMO_ACCOUNTS,
   type AuthContext,
   type InvoiceBreakdown,
 } from '../api/client';
@@ -36,14 +37,13 @@ export type PortalRole = 'CPO_ADMIN' | 'FLEET_MANAGER';
 
 interface EnterConsoleOptions {
   credentials?: LoginRequest;
-  role?: PortalRole;
+  role?: Role;
   siteId?: UUID;
   route?: NavRoute;
 }
 
 interface ConsoleContextValue {
   showLanding: boolean;
-  demoSession:boolean;
   portal:import('../api/contracts').Portal | undefined;
   fleetNames:Record<string,{name:string}>;
   pauses:Set<string>;
@@ -51,7 +51,7 @@ interface ConsoleContextValue {
   returnToLanding: () => void;
   role: PortalRole;
   auth: AuthContext;
-  setRole: (role: PortalRole) => void;
+  setRole: (role: Role) => void;
   activeRoute: NavRoute;
   setActiveRoute: (route: NavRoute) => void;
   sites: Site[];
@@ -115,7 +115,6 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const signedIn = !showLanding;
   const enabled = signedIn && login?.role !== 'DRIVER';
   const key=(name:string)=>[auth.userId,name];
-  const [demoSession,setDemoSession]=useState(false);
   const livePortal=useQuery({queryKey:key('portal'),enabled:enabled&&!USE_MOCKS,
     queryFn:apiClient.getPortal,refetchInterval:15000}).data;
   const portal=USE_MOCKS ? mockPolicy : livePortal;
@@ -138,8 +137,8 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const vehicles=matrixRows.map(row=>row.vehicle);
   const invoices=useQuery({queryKey:key('invoices'),enabled:enabled && !!directory,queryFn:async ()=>
     (await Promise.all(fleets.map(id=>apiClient.getInvoiceBreakdowns(auth,id)))).flat()}).data ?? [];
-  const received=useQuery<OpsAlert[]>({queryKey:key('alerts'),enabled:false,initialData:[]})
-    .data.filter(a=>a.siteId===activeSiteId);
+  const cachedAlerts=useQuery<OpsAlert[]>({queryKey:key('alerts'),queryFn:skipToken}).data ?? [];
+  const received=cachedAlerts.filter(a=>a.siteId===activeSiteId);
   const alerts:OpsAlert[]=[];
   for(const c of chargers) {
     const type=c.status==='OFFLINE'?'OFFLINE':c.status==='FAULTED'||c.errorCode?'FAULT':null;
@@ -158,7 +157,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   }))});
   const pauses=new Set([load,...loads.map(q=>q.data)].flatMap(l=>
     l?.pausedConnectors.map(p=>p.chargerId+':'+p.connectorNo) ?? []));
-  const ocppFrames=useQuery<OcppFrame[]>({queryKey:key('frames'),enabled:false,initialData:[]}).data;
+  const ocppFrames=useQuery<OcppFrame[]>({queryKey:key('frames'),queryFn:skipToken}).data ?? [];
   useQuery({queryKey:key('history'),enabled:enabled && role==='CPO_ADMIN' && allChargers.length>0,
     queryFn:async ({signal})=>{
       const pages=await Promise.all(allChargers.map(c=>apiClient.getLogs(c.chargerId,{size:100})));
@@ -234,15 +233,16 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
 
   async function enterConsole(options?:EnterConsoleOptions) {
     if(!options?.credentials && !DEMO) return;
-    const requested=options?.role ?? role;
+    const requested=options?.role ?? 'CPO_ADMIN';
     const seq=++attempt.current;
     try {
-      const result=USE_MOCKS?undefined:await apiClient.login(options?.credentials ?? (import.meta.env.VITE_DEMO==='true' ? {
-        email:requested==='CPO_ADMIN'?'admin@example.in':'manager@example.in',password:'example-only'
-      } : {email:'',password:''}));
+      const result = await apiClient.login(options?.credentials ?? {
+        email: DEMO_ACCOUNTS[requested].email,
+        password: 'example-only',
+      });
       if(seq!==attempt.current) return;
-      const next=result?.role ?? requested;
-      if (result?.role === 'DRIVER') {
+      const next = result.role;
+      if (next === 'DRIVER') {
         activate(result);
         cache.clear();
         window.history.replaceState(null, '', '/driver');
@@ -251,18 +251,16 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         window.scrollTo({top: 0});
         return;
       }
-      if (next === 'DRIVER') return;
       // Keep the current dashboard and credentials until the new scope is ready.
-      const available=await allPages(q=>apiClient.getSites(q,result?.accessToken));
+      const available=await allPages(q=>apiClient.getSites(q,result.accessToken));
       if(seq!==attempt.current) return;
       activate(result);
       cache.clear();
-      cache.setQueryData([(result ?? PERSONAS[next]).userId,'sites'],available);
+      cache.setQueryData([result.userId,'sites'],available);
       setOcppDrawerOpen(false);
       setVirtualDepotOpen(false);
       setSelectedSessionId(null);
       setReconcileSessionId(null);
-      setDemoSession(DEMO && !options?.credentials);
       setLogin(result);
       setRoleState(next);
       setActiveSiteIdState(available.find(s=>s.siteId===(options?.siteId ?? activeSiteId))?.siteId ?? available[0]?.siteId ?? '');
@@ -271,10 +269,14 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       setActiveRouteState(route);
       setShowLanding(false);
     } catch(error) {
-      if(error instanceof Error && error.name!=='AbortError') toast.error(error.message);
+      if(seq===attempt.current && error instanceof Error && error.name!=='AbortError') toast.error(error.message);
     }
   }
-  const setRole=(next:PortalRole)=>void enterConsole({role:next});
+  const setRole = (next: Role) => {
+    if (DEMO && (showLanding || next !== auth.role)) {
+      void enterConsole({ role: next, route: next === 'FLEET_MANAGER' ? 'fleet' : 'ops' });
+    }
+  };
 
   const openOcppForCharger = useCallback(
     (chargePointId: string) => {
@@ -307,7 +309,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: ConsoleContextValue = {
-    showLanding, demoSession, portal, fleetNames, pauses,
+    showLanding, portal, fleetNames, pauses,
     enterConsole,
     returnToLanding,
     role,

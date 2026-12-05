@@ -21,7 +21,8 @@ import static org.awaitility.Awaitility.await;
 
 @Testcontainers
 @org.springframework.test.annotation.DirtiesContext
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "chargebay.simulator.enabled=false")
 @ActiveProfiles("demo")
 @org.springframework.context.annotation.Import(GatewayTest.Events.class)
 class GatewayTest {
