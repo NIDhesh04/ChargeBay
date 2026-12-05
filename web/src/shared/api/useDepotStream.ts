@@ -2,7 +2,7 @@ import {toast} from 'sonner';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient, type AuthContext } from './client';
-import type { Charger, Load, MatrixRow, OcppFrame, OpsAlert, Session } from './contracts';
+import type { ActiveSessionResponse, Charger, Load, MatrixRow, OcppFrame, OpsAlert, Session } from './contracts';
 
 // Normalize the optional fractional part before comparing UTC microseconds.
 const stamp = (s: string) => s.slice(0,19) + s.slice(20,-1).padEnd(6,'0');
@@ -35,7 +35,7 @@ export function useDepotStream(auth: AuthContext, enabled: boolean) {
             if(previous?.updatedAt===c.updatedAt || refresh) return;
             refresh=setTimeout(()=>{
               refresh=undefined;
-              for(const name of ['sessions','matrix','invoices','portal'])
+              for(const name of ['sessions','matrix','invoices','portal','active-session','driver-receipt'])
                 void cache.invalidateQueries({queryKey:key(name)});
             },300);
             break;
@@ -48,6 +48,10 @@ export function useDepotStream(auth: AuthContext, enabled: boolean) {
               return {...s,...update,durationSeconds:Math.floor(elapsed/1000),
                 averageKw:elapsed?(Number(update.energyKwh)*3600000/elapsed).toFixed(3):null};
             }
+            cache.setQueryData<ActiveSessionResponse>(key('active-session'), old => {
+              if (!old?.session || old.session.sessionId !== update.sessionId) return old;
+              return {...old, session: {...old.session, ...patch(old.session)}};
+            });
             cache.setQueryData<Session[]>(key('sessions'),rows=>rows?.map(patch));
             cache.setQueryData<MatrixRow[]>(key('matrix'),rows=>rows?.map(row=>
               row.latestSession ? {...row,latestSession:patch(row.latestSession)} : row));
