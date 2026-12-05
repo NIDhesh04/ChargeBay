@@ -1,0 +1,6 @@
+{
+  "name": "ChargeBay Web Operations & Fleet Portal",
+  "description": "High-density industrial control room for Indian commercial EV depot operators and fleet managers with real-time OCPP telemetry, dynamic load management, and ToD billing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

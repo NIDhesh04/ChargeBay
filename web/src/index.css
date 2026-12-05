@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-well: #080A0E;
+  --color-canvas: #0B0D11;
+  --color-surface: #12161E;
+  --color-surface-hover: #191F2B;
+  --color-border-hairline: #232A38;
+  --color-border-hover: #313B4F;
+  --color-text-primary: #F3F5F8;
+  --color-text-secondary: #8B95A7;
+  --color-text-tertiary: #5E687A;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    background-color: #0B0D11;
+    color: #F3F5F8;
+  }
+
+  body {
+    margin: 0;
+    background-color: #0B0D11;
+    color: #F3F5F8;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Precision machined scrollbar for dense industrial panes */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #080A0E;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #232A38;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #313B4F;
+  }
+}
+
+.tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.machined-surface {
+  background-color: #12161E;
+  border: 1px solid #232A38;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}

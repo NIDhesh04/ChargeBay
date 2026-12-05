@@ -1,0 +1,38 @@
+services:
+  chargebay-web:
+    build:
+      context: ./web
+      args:
+        VITE_DEMO: "true"
+    depends_on:
+      - chargebay-backend
+    ports:
+      - "127.0.0.1:3000:80"
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chargebay
+      POSTGRES_DB: chargebay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-demo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chargebay -d chargebay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  chargebay-backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chargebay
+      SPRING_DATASOURCE_USERNAME: chargebay
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-local-demo}
+      JWT_SECRET: ${JWT_SECRET:-}
+volumes:
+  pgdata:
